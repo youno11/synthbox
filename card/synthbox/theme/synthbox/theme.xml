@@ -1,0 +1,66 @@
+<?xml version="1.0"?>
+<theme>
+	<formatVersion>4</formatVersion>
+	<view name="system">
+		<image name="background">
+			<path>./art/background.png</path>
+			<origin>0 0</origin>
+			<pos>0 0</pos>
+			<size>1 1</size>
+		</image>
+		<text name="title">
+			<pos>0.03 0.46</pos>
+			<size>0.94 0.08</size>
+			<text>SYNTHBOX</text>
+			<fontPath>./art/mono.ttf</fontPath>
+			<fontSize>0.06</fontSize>
+			<color>FF2BD6</color>
+			<alignment>left</alignment>
+		</text>
+		<text name="systemInfo">
+			<pos>0.03 0.56</pos>
+			<size>0.94 0.05</size>
+			<fontPath>./art/mono.ttf</fontPath>
+			<fontSize>0.035</fontSize>
+			<color>3DFF7A</color>
+			<alignment>left</alignment>
+		</text>
+		<carousel name="systemcarousel">
+			<type>horizontal</type>
+			<size>0.94 0.22</size>
+			<pos>0.03 0.68</pos>
+			<origin>0 0</origin>
+			<logoScale>1.0</logoScale>
+			<logoSize>0.22 0.16</logoSize>
+			<maxLogoCount>3</maxLogoCount>
+			<color>00000000</color>
+		</carousel>
+		<text name="logoText">
+			<fontPath>./art/mono.ttf</fontPath>
+			<fontSize>0.05</fontSize>
+			<color>B6FF2E</color>
+			<alignment>center</alignment>
+		</text>
+	</view>
+	<view name="basic, detailed">
+		<image name="background">
+			<path>./art/background.png</path>
+			<origin>0 0</origin>
+			<pos>0 0</pos>
+			<size>1 1</size>
+		</image>
+		<textlist name="gamelist">
+			<pos>0.03 0.46</pos>
+			<size>0.94 0.46</size>
+			<fontPath>./art/mono.ttf</fontPath>
+			<fontSize>0.045</fontSize>
+			<primaryColor>3DFF7A</primaryColor>
+			<secondaryColor>B6FF2E</secondaryColor>
+			<selectorColor>FF2BD6</selectorColor>
+			<selectedColor>0B0F0C</selectedColor>
+			<alignment>left</alignment>
+			<horizontalMargin>0.01</horizontalMargin>
+			<lineSpacing>1.1</lineSpacing>
+		</textlist>
+	</view>
+</theme>
