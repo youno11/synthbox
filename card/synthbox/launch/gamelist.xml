@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<gameList>
+  <game>
+    <path>./Synthbox.sh</path>
+    <name>Synthbox Sampler</name>
+    <desc>24 pads, 6 banks. Y X A B play, L1 R1 change page, L2 R2 volume, D-pad left/right bank, up/down stop, Start quits.</desc>
+    <image>../icon/icon.png</image>
+    <marquee>../icon/logo.png</marquee>
+  </game>
+</gameList>
