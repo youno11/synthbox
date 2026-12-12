@@ -1,0 +1,5 @@
+{
+  "engine": "c",
+  "latency": 256,
+  "buffer": 1536
+}
