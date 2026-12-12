@@ -1,0 +1,51 @@
+# Synthbox
+
+A sampler for ArkOS handhelds (R36S and its clones, RK3326). 24 pads in 6 banks, recording what you play straight to the SD card, its own icon in the main menu, and about 12 ms audio latency.
+
+[Русская версия](README.md)
+
+![PADS page](docs/images/screen-pads.png)
+
+## Features
+
+- **24 pads, 6 banks.** Y, X, A, B play the four pads of the selected bank; the D-pad moves a cursor over the grid.
+- **Four pages:** PADS (grid), WAVE (waveform and scope), LIST (all samples and status), REC (recorder).
+- **Recording to the card.** SELECT starts and stops a take; each take is saved as a WAV file in `synthbox/recordings`.
+- **Low latency.** The mixer is written in C and runs in SDL's audio thread, apart from Python and the screen. If it cannot load, the sampler falls back to a Python mixer.
+- **Own icon in the ArkOS menu**, and optionally boot straight into the sampler.
+- **24 original samples included** (phonk, glitch, acid, ambient, FX), synthesized by a script in this repo and free to use in your music.
+- **Nothing to install** on the console: it only needs Python 3 and SDL2, which ArkOS already has. No Wi-Fi needed.
+
+## Quick start
+
+1. Get `synthbox-pack.zip` from the releases, or build it with `scripts/package.sh`.
+2. Put the console's card in your computer. Copy the `synthbox` folder to the root of the `EASYROMS` partition and the files from `tools` into its `tools` folder.
+3. On a Mac, run `dot_clean -m /Volumes/EASYROMS`.
+4. Put the card back, open **Tools** in the menu and run **Synthbox Setup**. Press the buttons the screen asks for.
+5. Reboot.
+
+## Controls
+
+| Button | Action |
+|---|---|
+| Y, X, A, B | play the pads of the selected bank |
+| D-pad left / right | bank |
+| D-pad up / down | row (which pad the WAVE page shows) |
+| L1 / R1 | previous / next page |
+| L2 / R2 | volume down / up |
+| SELECT | record: start / stop |
+| START | quit to the menu |
+
+The detailed guides in `docs/` are in Russian. The code comments and the in-app text are in English.
+
+## Development
+
+```
+bash engine/build.sh                          # build the C engine (needs: pip install ziglang)
+python3 -m unittest discover -s tests -v      # 17 tests, desktop Linux with libSDL2
+bash scripts/package.sh                       # dist/synthbox-pack.zip
+```
+
+## License
+
+MIT, see [LICENSE](LICENSE). The theme font (DejaVu Sans Mono) has its own free license, see [NOTICE](NOTICE).

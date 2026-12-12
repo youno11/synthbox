@@ -1,0 +1,10 @@
+Third-party material in this repository
+
+card/synthbox/theme/synthbox/art/mono.ttf
+  DejaVu Sans Mono, from the DejaVu fonts project (https://dejavu-fonts.github.io/).
+  Bitstream Vera fonts copyright (c) 2003 by Bitstream, Inc.; DejaVu changes are in the
+  public domain. Distributed under the Bitstream Vera license, which permits
+  redistribution with software. The font name must not be reused for modified versions.
+
+Everything else (code, the 24 samples in card/synthbox/samples, logos, images) was made for
+this project and is covered by the MIT license in LICENSE.

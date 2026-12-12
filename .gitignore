@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+dist/
+*.raw
+*.part
+._*
+.DS_Store
+card/synthbox/log*.txt
+card/synthbox/report.txt
+card/synthbox/recordings/
+card/synthbox/DISABLE_AUTOSTART
