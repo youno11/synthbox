@@ -1,0 +1,291 @@
+"""Synthbox test suite. Runs on a desktop Linux PC with Python 3 and libSDL2.
+
+    python3 -m unittest discover -s tests -v
+
+Uses SDL's dummy video driver and the disk audio driver, so the audio the engine produces is
+written to a file and compared with the source samples.
+"""
+import array
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import wave
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import harness as h  # noqa: E402
+
+sb = h.sb
+
+
+def read_text(path):
+    with open(path) as f:
+        return f.read()
+
+
+def read_raw(path):
+    a = array.array("h")
+    with open(path, "rb") as f:
+        a.frombytes(f.read())
+    return a
+
+
+class SelfTest(unittest.TestCase):
+    def test_selftest_finds_sdl2(self):
+        out = subprocess.run([sys.executable, os.path.join(h.APP, "synthbox_sampler.py"), "--selftest"],
+                             capture_output=True, text=True, env=dict(os.environ))
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("SDL2 ok", out.stdout)
+
+    def test_all_samples_load(self):
+        sounds, names = sb.load_sounds()
+        self.assertEqual(len(sounds), 24)
+        self.assertTrue(all(s is not None for s in sounds))
+        self.assertEqual(names[0], "PHONK KICK")
+
+
+class Engine(unittest.TestCase):
+    def test_c_engine_output_is_bit_exact_and_fast(self):
+        card = h.fresh_card(engine="c")
+        app = sb.App(h.sdl(), False)
+        self.assertIsNotNone(app.engine, "C engine did not load")
+        app.volume = 1.0
+        app.apply_volume()
+        app.trigger(0)
+        time.sleep(0.8)
+        app.close()
+        raw = read_raw(os.path.join(card, "audio_out.raw"))
+        src = array.array("h")
+        src.frombytes(app.sounds[0])
+        first = next(k for k, v in enumerate(raw) if v != 0)
+        best = min((max(abs(raw[st + k] - src[k]) for k in range(min(len(src), len(raw) - st))), st)
+                   for st in range(max(0, first - 4), first + 5))
+        self.assertEqual(best[0], 0, "engine output differs from the sample")
+        self.assertLess(best[1] / sb.RATE, 0.05, "sound started later than 50 ms")
+
+    def test_python_fallback_plays(self):
+        card = h.fresh_card(engine="python")
+        app = sb.App(h.sdl(), False)
+        self.assertIsNone(app.engine)
+        app.trigger(0)
+        for _ in range(60):
+            app.pump_audio()
+            time.sleep(0.01)
+        app.close()
+        raw = read_raw(os.path.join(card, "audio_out.raw"))
+        self.assertTrue(any(raw), "python mixer produced silence")
+
+
+class Recording(unittest.TestCase):
+    def record(self, engine):
+        card = h.fresh_card(engine=engine)
+        app = sb.App(h.sdl(), False)
+        script = {
+            3: lambda a: h.button(10),           # SELECT: start
+            10: lambda a: h.button(3),
+            60: lambda a: h.button(0),
+            180: lambda a: h.button(10),         # SELECT: stop
+            200: lambda a: a.saver and a.saver.join(10),
+            205: lambda a: h.button(9),          # START: quit
+        }
+        h.run_script(app, script, 400)
+        rec = os.path.join(card, "recordings")
+        files = sorted(os.listdir(rec))
+        self.assertEqual(files, ["rec_0001.wav"])
+        with wave.open(os.path.join(rec, files[0])) as w:
+            secs = w.getnframes() / w.getframerate()
+            data = array.array("h")
+            data.frombytes(w.readframes(w.getnframes()))
+        self.assertGreater(secs, 1.0)
+        self.assertTrue(any(data), "recording is silent")
+        self.assertFalse(app.running)
+
+    def test_record_with_c_engine(self):
+        self.record("c")
+
+    def test_record_with_python_mixer(self):
+        self.record("python")
+
+
+class Controls(unittest.TestCase):
+    def test_pages_volume_cursor_and_start(self):
+        h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        seen = {}
+        script = {
+            2: lambda a: (h.hat(sb.HAT_RIGHT), h.hat(sb.HAT_DOWN)),
+            4: lambda a: seen.update(cursor=(a.bank, a.row)),
+            5: lambda a: (h.button(5), h.button(5), h.button(5)),       # R1 x3 -> REC page
+            7: lambda a: seen.update(page=a.page),
+            8: lambda a: (h.button(8), h.button(6), h.button(6)),       # R2 up, L2 down twice
+            10: lambda a: seen.update(volume=a.volume),
+            11: lambda a: (h.button(0, True), h.button(1, True), h.button(2, True)),
+            260: lambda a: seen.update(alive=a.running),
+            261: lambda a: h.button(9),
+        }
+        h.run_script(app, script, 300)
+        self.assertEqual(seen["cursor"], (1, 1))
+        self.assertEqual(seen["page"], 3)
+        self.assertAlmostEqual(seen["volume"], 0.7)
+        self.assertTrue(seen["alive"], "holding three buttons must not quit")
+        self.assertFalse(app.running, "START must quit")
+
+    def test_axis_dpad_moves_banks(self):
+        h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        for v in (32767, 0, 32767, 0, -32767, 0):
+            h.axis(0, v)
+            app.poll()
+        h.axis(1, 32767); app.poll(); h.axis(1, 20000); app.poll(); h.axis(1, 0); app.poll()
+        self.assertEqual((app.bank, app.row), (1, 1))
+        app.close()
+
+    def test_drawing_error_does_not_quit(self):
+        h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        calls = {"n": 0}
+        real = app.draw_pads
+
+        def flaky():
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise ValueError("simulated bug")
+            real()
+        app.draw_pads = flaky
+        h.run_script(app, {3: lambda a: h.button(3), 20: lambda a: h.button(3), 40: lambda a: h.button(9)}, 100)
+        self.assertGreaterEqual(calls["n"], 3, "loop stopped after the error")
+        self.assertFalse(app.running)
+
+    def test_every_page_renders(self):
+        h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        for page in range(len(sb.PAGES)):
+            app.page = page
+            app.draw()
+            w, hh, px = h.frame_rgb(app)
+            self.assertGreater(len(set(px[::997])), 3, "page %s looks blank" % sb.PAGES[page])
+        app.close()
+
+
+class Learning(unittest.TestCase):
+    def test_first_start_learns_all_buttons(self):
+        h.fresh_card(buttons=None)
+        app = sb.App(h.sdl(), False)
+        self.assertTrue(app.learn)
+        self.assertEqual(len(app.steps), len(sb.LEARN_STEPS))
+        app.close()
+
+    def test_overlap_triggers_relearn_and_duplicates_are_refused(self):
+        bad = dict(h.FULL_BUTTONS, r2=9)  # R2 and START on the same button
+        h.fresh_card(buttons=bad)
+        app = sb.App(h.sdl(), False)
+        self.assertIn("OVERLAP", app.relearn_reason)
+        app.on_button(3)
+        app.on_button(3)
+        self.assertEqual(app.step, 1)
+        self.assertIn("ALREADY", app.last_raw)
+        app.close()
+
+    def test_missing_button_is_asked_alone(self):
+        old = {k: v for k, v in h.FULL_BUTTONS.items() if k != "select"}
+        card = h.fresh_card(buttons=old)
+        app = sb.App(h.sdl(), False)
+        self.assertEqual([l for l, _ in app.steps], ["SELECT"])
+        app.on_button(10)
+        self.assertFalse(app.learn, "should continue into the sampler")
+        with open(os.path.join(card, "buttons.json")) as f:
+            self.assertEqual(json.load(f)["select"], 10)
+        app.close()
+
+    def test_dpad_can_be_learned_as_axis(self):
+        partial = {k: v for k, v in h.FULL_BUTTONS.items() if k not in ("left", "right", "up", "down")}
+        card = h.fresh_card(buttons=partial)
+        app = sb.App(h.sdl(), False)
+        for a, v in ((6, -32767), (6, 32767), (7, -32767), (7, 32767)):
+            h.axis(a, v); app.poll(); h.axis(a, 0); app.poll()
+        with open(os.path.join(card, "buttons.json")) as f:
+            saved = json.load(f)
+        self.assertEqual((saved["left"], saved["right"], saved["up"], saved["down"]), ("a6-", "a6+", "a7-", "a7+"))
+        app.close()
+
+
+class MenuEntry(unittest.TestCase):
+    CFG = """<?xml version="1.0"?>
+<systemList>
+  <system>
+    <name>tools</name>
+    <fullname>Options</fullname>
+    <path>/roms/tools/</path>
+    <extension>.sh .SH</extension>
+    <command>sudo chmod 666 /dev/tty1; %ROM% 2&gt;&amp;1 &gt;/dev/tty1; printf "\\033c" &gt;&gt; /dev/tty1</command>
+    <platform>ignore</platform>
+    <theme>tools</theme>
+  </system>
+</systemList>
+"""
+
+    def test_on_is_idempotent_and_off_restores_the_file(self):
+        sys.path.insert(0, h.APP)
+        import es_system as es
+        d = tempfile.mkdtemp(dir=h.TMP)
+        cfg = os.path.join(d, "es_systems.cfg")
+        with open(cfg, "w") as f:
+            f.write(self.CFG)
+        theme = os.path.join(d, "themes", "space")
+        os.makedirs(os.path.join(theme, "_art", "logos"))
+        with open(os.path.join(theme, "_art", "logos", "tools.png"), "w") as f:
+            f.write("x")
+        settings = os.path.join(d, "es_settings.cfg")
+        with open(settings, "w") as f:
+            f.write('<config><string name="ThemeSet" value="space" /></config>')
+        es.CFG_PATHS, es.THEME_ROOTS, es.SETTINGS = [cfg], [os.path.join(d, "themes")], settings
+        es.ICON_DIR = os.path.join(h.ROOT, "card", "synthbox", "icon")
+        for _ in range(2):
+            sys.argv = ["es_system.py", "on"]
+            self.assertEqual(es.main(), 0)
+        text = read_text(cfg)
+        self.assertEqual(text.count("<name>synthbox</name>"), 1)
+        self.assertTrue(es.parses(text))
+        self.assertTrue(os.path.exists(os.path.join(theme, "_art", "logos", "synthbox.png")))
+        sys.argv = ["es_system.py", "off"]
+        self.assertEqual(es.main(), 0)
+        self.assertEqual(read_text(cfg), self.CFG)
+        self.assertFalse(os.path.exists(os.path.join(theme, "_art", "logos", "synthbox.png")))
+
+
+class BootWrapper(unittest.TestCase):
+    def test_runs_sampler_once_then_menu_and_respects_disable_flag(self):
+        d = tempfile.mkdtemp(dir=h.TMP)
+        os.makedirs(os.path.join(d, "roms", "synthbox", "app"))
+        with open(os.path.join(d, "roms", "synthbox", "app", "synthbox_sampler.py"), "w") as f:
+            f.write('print("SAMPLER RAN")\n')
+        src = read_text(os.path.join(h.ROOT, "card", "synthbox", "boot", "synthbox_boot.sh"))
+        src = src.replace("/roms/", d + "/roms/").replace("/dev/shm/synthbox_ran", d + "/once")
+        script = os.path.join(d, "boot.sh")
+        with open(script, "w") as f:
+            f.write(src)
+        first = subprocess.run(["bash", script, "echo", "MENU"], capture_output=True, text=True)
+        second = subprocess.run(["bash", script, "echo", "MENU"], capture_output=True, text=True)
+        self.assertEqual(first.stdout.strip(), "MENU")
+        self.assertEqual(second.stdout.strip(), "MENU")
+        log = read_text(os.path.join(d, "roms", "synthbox", "log_sampler.txt"))
+        self.assertEqual(log.count("SAMPLER RAN"), 1, "sampler must start once per boot")
+        os.remove(os.path.join(d, "once"))
+        open(os.path.join(d, "roms", "synthbox", "DISABLE_AUTOSTART"), "w").close()
+        subprocess.run(["bash", script, "true"])
+        self.assertEqual(read_text(os.path.join(d, "roms", "synthbox", "log_sampler.txt")).count("SAMPLER RAN"), 1)
+
+    def test_all_shell_scripts_parse(self):
+        for folder in (os.path.join(h.ROOT, "card", "tools"), os.path.join(h.ROOT, "card", "synthbox", "boot"),
+                       os.path.join(h.ROOT, "card", "synthbox", "launch"), os.path.join(h.ROOT, "scripts")):
+            for name in os.listdir(folder):
+                if name.endswith(".sh"):
+                    r = subprocess.run(["bash", "-n", os.path.join(folder, name)], capture_output=True, text=True)
+                    self.assertEqual(r.returncode, 0, name + ": " + r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
