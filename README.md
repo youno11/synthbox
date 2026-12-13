@@ -40,6 +40,8 @@
 
 Подробно, с откатом и решением проблем: [docs/install.md](docs/install.md).
 
+
+**Обновлять с Mac:** скачай архив и дважды щёлкни `Synthbox Update.command`, или включи `Synthbox Auto On.command`, и обновление будет ставиться само при вставке карты. Подробно в [docs/install.md](docs/install.md).
 ## Управление
 
 | Кнопка | Действие |
