@@ -10,6 +10,7 @@
    Version 5: a 16-step sequencer with 4 tracks that triggers slots inside the audio
    thread, so its timing is exact and it keeps playing while the screen is busy.
    Version 6: 32 slots, slot 24 previews sounds from the library.
+   Version 8: 18 more master effects (filters, EQ, modulation, drive, dynamics, echo, pitch).
    Version 7: sequencer length 1..64 steps, 64-bit step masks. */
 #include <math.h>
 #include <stdint.h>
@@ -42,19 +43,24 @@ static volatile int metro_beat = 0;   /* beats counted since switch-on */
 static int click_pos = -1, click_accent = 0;
 #define CLICK_LEN 660                 /* 30 ms */
 
-int sb_version(void) { return 7; }
+int sb_version(void) { return 8; }
 
 /* ---- master effect ------------------------------------------------------------------- */
-enum { FX_OFF, FX_LOFI, FX_VINYL, FX_CASSETTE, FX_FILTER, FX_DELAY, FX_REVERB, FX_COUNT };
+enum { FX_OFF, FX_LOFI, FX_VINYL, FX_CASSETTE, FX_FILTER, FX_DELAY, FX_REVERB,
+       FX_HPF, FX_ISOLATOR, FX_EQ, FX_RESONATOR, FX_CHORUS, FX_FLANGER, FX_PHASER, FX_WAH,
+       FX_TREMOLO, FX_SLICER, FX_RINGMOD, FX_CRUSHER, FX_OVERDRIVE, FX_DISTORTION, FX_WARMSAT,
+       FX_COMPRESSOR, FX_TAPEECHO, FX_PITCH, FX_COUNT };
 static volatile int fx_type = FX_OFF, fx_c1 = 50, fx_c2 = 50, fx_bpm = 120;
 static int fx_prev_type = -1;
 static uint32_t rng = 0x12345678u;
-static float lp1, lp2, hp_x, hp_y, hold_val, crackle, svf_low, svf_band, tone_lp;
+static float lp1, lp2, hp_x, hp_y, hold_val, crackle, svf_low, svf_band, tone_lp, svf_q = 2.0f;
 static int hold_count;
 #define DLY_MAX (RATE * 2)
 static float dly[DLY_MAX];
 static int dly_w;
 static float wob_phase, flut_phase;
+static float lfo, lfo2, envf, ap_z[4], fb_last, lo_z, hi_z, rm_phase;
+static double beat_pos;            /* in beats, for tempo-synced tremolo and slicer */
 static const int comb_len[4] = {558, 594, 638, 678};
 static const int ap_len[2] = {278, 220};
 static float comb_buf[4][700], ap_buf[2][300], comb_lp[4];
@@ -83,6 +89,39 @@ static void fx_reset(void) {
     memset(comb_buf, 0, sizeof(comb_buf)); memset(ap_buf, 0, sizeof(ap_buf));
     memset(comb_lp, 0, sizeof(comb_lp)); memset(comb_i, 0, sizeof(comb_i)); memset(ap_i, 0, sizeof(ap_i));
     wob_phase = flut_phase = 0;
+    lfo = lfo2 = envf = fb_last = lo_z = hi_z = rm_phase = 0;
+    memset(ap_z, 0, sizeof(ap_z));
+    beat_pos = 0;
+}
+
+static float tpt_coef[3];
+static int tpt_key = -1;
+/* TPT state-variable filter, one step; returns low, band through pointers */
+static void tpt(float x, float hz, float q01, float *low, float *band, float *high) {
+    int key = (int)hz * 101 + (int)(q01 * 100);
+    if (key != tpt_key) {
+        tpt_key = key;
+        if (hz > RATE * 0.45f) hz = RATE * 0.45f;
+        float g = tanf(3.14159265f * hz / RATE), k = 2.0f - 1.9f * q01;
+        tpt_coef[0] = 1.0f / (1.0f + g * (g + k)); tpt_coef[1] = g * tpt_coef[0]; tpt_coef[2] = g * tpt_coef[1];
+        svf_q = k;
+    }
+    float v3 = x - svf_low;
+    float v1 = tpt_coef[0] * svf_band + tpt_coef[1] * v3;
+    float v2 = svf_low + tpt_coef[1] * svf_band + tpt_coef[2] * v3;
+    svf_band = 2.0f * v1 - svf_band;
+    svf_low = 2.0f * v2 - svf_low;
+    *low = v2; *band = v1; *high = x - svf_q * v1 - v2;
+}
+
+static float lfo_tick(float *ph, float hz) {       /* sine LFO, -1..1 */
+    *ph += hz / RATE;
+    if (*ph >= 1.0f) *ph -= 1.0f;
+    return sinf(6.2831853f * *ph);
+}
+
+static float db_gain(float knob01) {               /* 0..1 -> -24..+12 dB, 0.5 -> 0 dB at about 0.67 */
+    return powf(10.0f, ((knob01 - 0.5f) * 24.0f) / 20.0f);
 }
 
 void sb_fx(int type, int c1, int c2, int bpm) {
@@ -181,6 +220,165 @@ static float fx_process(float x) {
             if (++ap_i[c] >= ap_len[c]) ap_i[c] = 0;
         }
         y = x * (1.0f - b * 0.5f) + out * b;
+        break;
+    }
+    case FX_HPF: {                          /* c1 cutoff, c2 resonance */
+        float hz = 30.0f * powf(2.0f, a * 8.0f), lo, bd, hi;
+        tpt(x, hz, b, &lo, &bd, &hi);
+        float open = a < 0.08f ? (0.08f - a) / 0.08f : 0;  /* the very start of the knob is dry */
+        y = hi * (1.0f - open) + x * open;
+        break;
+    }
+    case FX_ISOLATOR: {                     /* c1 lows, c2 highs: 0 kills, 50 flat, 100 boosts */
+        float low = onepole(&lo_z, x, 250.0f);
+        float rest = x - low;
+        float high = rest - onepole(&hi_z, rest, 3000.0f);
+        float mid = rest - high;
+        float gl = a < 0.5f ? a * 2.0f : 1.0f + (a - 0.5f) * 2.0f;
+        float gh = b < 0.5f ? b * 2.0f : 1.0f + (b - 0.5f) * 2.0f;
+        y = low * gl + mid + high * gh;
+        break;
+    }
+    case FX_EQ: {                           /* c1 bass, c2 treble shelves, 50 = flat (+/-12 dB) */
+        float low = onepole(&lo_z, x, 200.0f);
+        float high = x - onepole(&hi_z, x, 4000.0f);
+        float gl = powf(10.0f, (a - 0.5f) * 24.0f / 20.0f) - 1.0f;
+        float gh = powf(10.0f, (b - 0.5f) * 24.0f / 20.0f) - 1.0f;
+        y = x + low * gl + high * gh;
+        break;
+    }
+    case FX_RESONATOR: {                    /* c1 pitch, c2 ring time: a tuned comb */
+        float hz = 55.0f * powf(2.0f, a * 5.0f);
+        float d = RATE / hz;
+        float fb = 0.5f + 0.48f * b;
+        float wet = delay_read(d);
+        dly[dly_w] = x + wet * fb;
+        dly_w = (dly_w + 1) % DLY_MAX;
+        y = x * 0.5f + wet * 0.5f;
+        break;
+    }
+    case FX_CHORUS: {                       /* c1 depth, c2 mix */
+        dly[dly_w] = x;
+        float m1 = lfo_tick(&lfo, 0.8f), m2 = lfo_tick(&lfo2, 1.13f);
+        float base = 0.015f * RATE, depth = (0.0005f + 0.004f * a) * RATE;
+        float wet = 0.5f * (delay_read(base + depth * m1) + delay_read(base * 1.3f + depth * m2));
+        dly_w = (dly_w + 1) % DLY_MAX;
+        y = x * (1.0f - b * 0.5f) + wet * b;
+        break;
+    }
+    case FX_FLANGER: {                      /* c1 rate, c2 feedback */
+        float m = lfo_tick(&lfo, 0.05f + 2.0f * a * a);
+        float d = (0.001f + 0.0035f * (m * 0.5f + 0.5f)) * RATE;
+        float wet = delay_read(d);
+        dly[dly_w] = x + wet * (0.9f * b);
+        dly_w = (dly_w + 1) % DLY_MAX;
+        y = 0.6f * (x + wet);
+        break;
+    }
+    case FX_PHASER: {                       /* c1 rate, c2 depth */
+        float m = lfo_tick(&lfo, 0.05f + 3.0f * a * a) * 0.5f + 0.5f;
+        float hz = 200.0f + (300.0f + 3500.0f * b) * m;
+        float t = tanf(3.14159265f * hz / RATE), c = (t - 1.0f) / (t + 1.0f);
+        float v = x + fb_last * 0.5f;
+        for (int k = 0; k < 4; k++) {
+            float o = c * v + ap_z[k];
+            ap_z[k] = v - c * o;
+            v = o;
+        }
+        fb_last = v;
+        y = 0.6f * (x + v);
+        break;
+    }
+    case FX_WAH: {                          /* c1 speed, c2 resonance: an auto-wah sweeping a band-pass */
+        float m = lfo_tick(&lfo, 0.2f + 6.0f * a) * 0.5f + 0.5f;
+        float lo, bd, hi;
+        tpt(x, 300.0f * powf(2.0f, m * 3.2f), 0.55f + 0.4f * b, &lo, &bd, &hi);
+        y = bd * 1.6f + x * 0.15f;
+        break;
+    }
+    case FX_TREMOLO:                        /* c1 rate (1/4 1/8 1/16 1/8T), c2 depth */
+    case FX_SLICER: {                       /* c1 pattern, c2 depth */
+        static const float tdiv[4] = {1.0f, 0.5f, 0.25f, 1.0f / 3.0f};
+        static const unsigned short pat[8] = {0xFFFF, 0x5555, 0x7777, 0x6D6D, 0x9249, 0xEEEE, 0xB5AD, 0x3333};
+        beat_pos += fx_bpm / (60.0 * RATE);
+        float g;
+        if (fx_type == FX_TREMOLO) {
+            float div = tdiv[(int)(a * 3.999f)];
+            float ph = (float)fmod(beat_pos / div, 1.0);
+            g = 0.5f + 0.5f * cosf(6.2831853f * ph);
+        } else {
+            int step = (int)(fmod(beat_pos * 4.0, 16.0));
+            float in_step = (float)fmod(beat_pos * 4.0, 1.0);
+            int on = (pat[(int)(a * 7.999f)] >> (15 - step)) & 1;
+            float target = on && in_step < 0.7f ? 1.0f : 0.0f;
+            envf += (target - envf) * 0.08f;                     /* about 0.5 ms edges, no clicks */
+            g = envf;
+        }
+        y = x * (1.0f - b + b * g);
+        break;
+    }
+    case FX_RINGMOD: {                      /* c1 frequency, c2 mix */
+        float hz = 20.0f * powf(2.0f, a * 7.0f);
+        float car = lfo_tick(&rm_phase, hz);
+        y = x * (1.0f - b) + x * car * b;
+        break;
+    }
+    case FX_CRUSHER: {                      /* c1 bits (16 down to 2), c2 sample-rate drop */
+        int hold = 1 + (int)(b * b * 31);
+        if (hold_count++ % hold == 0) hold_val = x;
+        float levels = powf(2.0f, 15.0f - a * 14.0f);
+        y = roundf(hold_val * levels) / levels;
+        break;
+    }
+    case FX_OVERDRIVE: {                    /* c1 drive, c2 tone */
+        float d = 1.0f + a * 12.0f;
+        float v = tanhf(x * d) / (0.6f + 0.4f * tanhf(d));
+        y = onepole(&tone_lp, v, 1200.0f + b * 9000.0f) * (0.9f / (1.0f + a * 3.0f));   /* about as loud as dry */
+        break;
+    }
+    case FX_DISTORTION: {                   /* c1 drive, c2 tone: hard clipping */
+        float v = x * (1.0f + a * 40.0f);
+        v = v > 0.6f ? 0.6f : (v < -0.6f ? -0.6f : v);
+        y = onepole(&tone_lp, v, 900.0f + b * 9000.0f) * 0.5f;
+        break;
+    }
+    case FX_WARMSAT: {                      /* c1 drive, c2 mix: soft, a little uneven, darker */
+        float d = 1.0f + a * 5.0f;
+        float v = tanhf(x * d + 0.15f * a) - tanhf(0.15f * a);
+        v = onepole(&tone_lp, v, 9000.0f - a * 4000.0f) / (1.0f + a * 2.0f);
+        y = x * (1.0f - b) + v * b;
+        break;
+    }
+    case FX_COMPRESSOR: {                   /* c1 amount, c2 make-up gain */
+        float lev = fabsf(x);
+        envf += (lev - envf) * (lev > envf ? 0.01f : 0.0005f);
+        float thr = 0.5f - a * 0.45f, ratio = 1.0f + a * 9.0f, g = 1.0f;
+        if (envf > thr) g = (thr + (envf - thr) / ratio) / envf;
+        y = x * g * (1.0f + b * 3.0f);
+        break;
+    }
+    case FX_TAPEECHO: {                     /* c1 time (60..600 ms), c2 feedback; darker, wobbly repeats */
+        wob_phase += 0.7f / RATE; if (wob_phase > 1) wob_phase -= 1;
+        float d = (0.06f + 0.54f * a) * RATE * (1.0f + 0.004f * sinf(6.2831853f * wob_phase));
+        float wet = onepole(&tone_lp, delay_read(d), 3200.0f);
+        dly[dly_w] = x + tanhf(wet * (0.2f + 0.8f * b) * 1.2f);
+        dly_w = (dly_w + 1) % DLY_MAX;
+        y = x + wet * 0.6f;
+        break;
+    }
+    case FX_PITCH: {                        /* c1 semitones (-12..+12), c2 mix: two crossfaded grains */
+        float semi = roundf(a * 24.0f) - 12.0f;
+        float ratio = powf(2.0f, semi / 12.0f);
+        float win = 0.05f * RATE;
+        dly[dly_w] = x;
+        lfo += (1.0f - ratio) / win;                         /* grain read position runs at the new speed */
+        if (lfo >= 1.0f) lfo -= 1.0f;
+        if (lfo < 0.0f) lfo += 1.0f;
+        float p2 = lfo + 0.5f; if (p2 >= 1.0f) p2 -= 1.0f;
+        float g1 = sinf(3.14159265f * lfo), g2 = sinf(3.14159265f * p2);
+        float wet = delay_read(4.0f + lfo * win) * g1 + delay_read(4.0f + p2 * win) * g2;
+        dly_w = (dly_w + 1) % DLY_MAX;
+        y = x * (1.0f - b) + wet * 1.3f * b;
         break;
     }
     default:

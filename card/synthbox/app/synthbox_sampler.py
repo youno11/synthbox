@@ -42,11 +42,13 @@ ACID = (198, 255, 0)
 DIM = (96, 100, 90)
 GRID = (40, 43, 37)
 ALERT = (255, 72, 48)
-VERSION = "1.10.0"
+VERSION = "1.12.0"
 PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB"]
 KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE, SEQ_PAGE, LIB_PAGE = 4, 3, 1, 5, 6, 7
 PREVIEW_SLOT = 24
 LIB_ROWS = 13
+REC_FOLDER = "00 RECORDS"            # your own recordings, shown as the first library folder (resampling)
+LIB_MAX_SEC = 30                    # a sound put on a pad from the library is cut to this length
 GLOW_MS = 220
 SEQ_MAX = 64                         # pattern length 1..64 steps of 1/16, set with down arrow on SEQ
 SEQ_VIEW = 16                        # steps shown at once; longer patterns are split into sub-views
@@ -59,9 +61,33 @@ FX_LIST = [
     ("FILTER", "CUTOFF", "RESO"),
     ("DELAY", "FEEDBACK", "TIME"),
     ("REVERB", "SIZE", "MIX"),
+    ("HP FILTER", "CUTOFF", "RESO"),
+    ("ISOLATOR", "LOW", "HIGH"),
+    ("EQUALIZER", "BASS", "TREBLE"),
+    ("RESONATOR", "PITCH", "RING"),
+    ("CHORUS", "DEPTH", "MIX"),
+    ("FLANGER", "RATE", "FEEDBACK"),
+    ("PHASER", "RATE", "DEPTH"),
+    ("AUTO WAH", "SPEED", "RESO"),
+    ("TREMOLO", "RATE", "DEPTH"),
+    ("SLICER", "PATTERN", "DEPTH"),
+    ("RING MOD", "FREQ", "MIX"),
+    ("CRUSHER", "BITS", "RATE"),
+    ("OVERDRIVE", "DRIVE", "TONE"),
+    ("DISTORTION", "DRIVE", "TONE"),
+    ("WARM SAT", "DRIVE", "MIX"),
+    ("COMPRESSOR", "AMOUNT", "GAIN"),
+    ("TAPE ECHO", "TIME", "FEEDBACK"),
+    ("PITCH", "SEMI", "MIX"),
 ]
 FX_DEFAULTS = {"LO-FI": [60, 40], "VINYL": [50, 50], "CASSETTE": [50, 40],
-               "FILTER": [50, 30], "DELAY": [45, 40], "REVERB": [55, 35]}
+               "FILTER": [50, 30], "DELAY": [45, 40], "REVERB": [55, 35],
+               "HP FILTER": [40, 30], "ISOLATOR": [50, 50], "EQUALIZER": [60, 55], "RESONATOR": [40, 60],
+               "CHORUS": [50, 50], "FLANGER": [30, 60], "PHASER": [30, 60], "AUTO WAH": [30, 60],
+               "TREMOLO": [34, 70], "SLICER": [30, 90], "RING MOD": [50, 50], "CRUSHER": [50, 30],
+               "OVERDRIVE": [40, 60], "DISTORTION": [40, 50], "WARM SAT": [50, 70], "COMPRESSOR": [50, 30],
+               "TAPE ECHO": [50, 45], "PITCH": [71, 100]}
+FX_ROWS = 14                         # effects shown at once in the FX list
 DELAY_TIMES = ["1/16", "1/8", "3/16", "1/4"]
 SCALE = [0, 2, 4, 5, 7, 9, 11, 12]              # C major, eight notes up to the next C
 NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -265,7 +291,7 @@ def load_engine():
     if lib is None:
         return None
     try:
-        if lib.sb_version() != 7:
+        if lib.sb_version() != 8:
             return None
     except AttributeError:
         return None
@@ -467,6 +493,8 @@ class App:
         self.lib_root = next((d for d in LIBRARY_DIRS if os.path.isdir(d)), None)
         self.lib_folders = sorted(f for f in os.listdir(self.lib_root)
                                   if os.path.isdir(os.path.join(self.lib_root, f))) if self.lib_root else []
+        if not learn and self.rec_dir():
+            self.lib_folders.insert(0, REC_FOLDER)
         self.lib_cache = {}
         self.lib_level = 0          # 0 folders, 1 sounds
         self.lib_fi = 0
@@ -810,25 +838,40 @@ class App:
                 kit = json.load(f)
         except (OSError, ValueError):
             return
-        root = next((d for d in LIBRARY_DIRS if os.path.isdir(d)), None)
         for key, rel in dict(kit).items():
             try:
                 idx = int(key)
-                data = read_wav(os.path.join(root, rel)) if root else None
+                path = self.lib_abspath(rel)
+                data = read_wav(path) if path else None
             except (OSError, ValueError, TypeError, wave.Error, EOFError):
                 continue
             if data is None or not 0 <= idx < len(self.sounds):
                 continue
             if sys.byteorder == "big":
                 data.byteswap()
-            self.sounds[idx] = data.tobytes()
+            self.sounds[idx] = data.tobytes()[:RATE * 2 * LIB_MAX_SEC]
             self.names[idx] = clean_name(os.path.basename(rel))
             self.files[idx] = "lib/" + rel
+
+    def lib_abspath(self, rel):
+        """library paths are relative to the library folder; REC/<file> means your recordings folder"""
+        rel = str(rel)
+        if rel.startswith("REC/"):
+            d = self.rec_dir()
+            return os.path.join(d, rel[4:]) if d else None
+        root = getattr(self, "lib_root", None) or next((d for d in LIBRARY_DIRS if os.path.isdir(d)), None)
+        return os.path.join(root, rel) if root else None
 
     def lib_sounds(self, fi):
         if not self.lib_folders:
             return []
         folder = self.lib_folders[fi]
+        if folder == REC_FOLDER:                       # never cached: new takes appear right away
+            d = self.rec_dir()
+            try:
+                return sorted((f for f in os.listdir(d) if f.lower().endswith(".wav")), reverse=True) if d else []
+            except OSError:
+                return []
         if folder not in self.lib_cache:
             try:
                 names = sorted(f for f in os.listdir(os.path.join(self.lib_root, folder)) if f.lower().endswith(".wav"))
@@ -841,18 +884,21 @@ class App:
         names = self.lib_sounds(self.lib_fi)
         if not names:
             return None
-        return os.path.join(self.lib_folders[self.lib_fi], names[self.lib_si % len(names)])
+        folder = self.lib_folders[self.lib_fi]
+        name = names[self.lib_si % len(names)]
+        return "REC/" + name if folder == REC_FOLDER else os.path.join(folder, name)
 
     def lib_read(self, rel):
         if self.lib_wave and self.lib_wave[0] == rel:
             return self.lib_wave[1]
         try:
-            data = read_wav(os.path.join(self.lib_root, rel))
+            path = self.lib_abspath(rel)
+            data = read_wav(path) if path else None
         except (OSError, wave.Error, EOFError):
             data = None
         if data is not None and sys.byteorder == "big":
             data.byteswap()
-        raw = data.tobytes() if data is not None else None
+        raw = data.tobytes()[:RATE * 2 * LIB_MAX_SEC] if data is not None else None
         self.lib_wave = (rel, raw)
         return raw
 
@@ -996,6 +1042,20 @@ class App:
         c1, c2 = self.fx_values()
         if which == 2 and name == "DELAY":
             return DELAY_TIMES[min(3, int(c2 / 100.0 * 3.999))]
+        if which == 1:
+            if name == "TREMOLO":
+                return ["1/4", "1/8", "1/16", "1/8T"][min(3, int(c1 / 100.0 * 3.999))]
+            if name == "SLICER":
+                return "P%d" % (1 + min(7, int(c1 / 100.0 * 7.999)))
+            if name == "PITCH":
+                semi = int(round(c1 / 100.0 * 24)) - 12
+                return "%+d" % semi if semi else "0"
+            if name == "RING MOD":
+                return "%dHZ" % int(20 * 2 ** (c1 / 100.0 * 7))
+            if name == "CRUSHER":
+                return "%dBIT" % max(1, int(round(15 - c1 / 100.0 * 14)) + 1)
+            if name == "TAPE ECHO":
+                return "%dMS" % int(60 + 540 * c1 / 100.0)
         return "%03d" % (c1 if which == 1 else c2)
 
     def tap_tempo(self):
@@ -1829,13 +1889,19 @@ class App:
         name, l1, l2 = FX_LIST[self.fx]
         # left: the effect list
         self.text("EFFECT", 16, 44, DIM, 2)
-        for k, (n, _, _) in enumerate(FX_LIST):
-            y = 64 + k * 26
+        top = max(0, min(self.fx - FX_ROWS // 2, len(FX_LIST) - FX_ROWS))
+        for k in range(top, min(len(FX_LIST), top + FX_ROWS)):
+            n = FX_LIST[k][0]
+            y = 64 + (k - top) * 26
             if k == self.fx:
                 self.fill(16, y - 4, 168, 22, ACID)
                 self.text("%d %s" % (k, n), 24, y + 1, BG, 2)
             else:
                 self.text("%d %s" % (k, n), 24, y + 1, DIM if n == "OFF" else INK, 2)
+        if len(FX_LIST) > FX_ROWS:                     # scroll bar
+            bar_h = FX_ROWS * 26
+            self.fill(188, 60, 2, bar_h, GRID)
+            self.fill(188, 60 + bar_h * top // len(FX_LIST), 2, max(8, bar_h * FX_ROWS // len(FX_LIST)), DIM)
         self.fill(196, 40, 1, 404, GRID)
         # right: the selected effect and its two knobs
         x0 = 212
@@ -1963,7 +2029,7 @@ class App:
 
     def draw_lib(self):
         self.chrome("^ V MOVE  > OPEN LOAD  < BACK  YXAB PAD  L2 R2 BANK")
-        if not self.lib_root:
+        if not self.lib_folders:
             self.text("NO LIBRARY FOUND", 16, 60, ALERT, 3)
             self.text("COPY THE LIBRARY FOLDER TO SYNTHBOX/LIBRARY", 16, 96, DIM, 2)
             self.flush_and_present()

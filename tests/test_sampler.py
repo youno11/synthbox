@@ -7,6 +7,7 @@ written to a file and compared with the source samples.
 """
 import array
 import json
+import struct
 import os
 import subprocess
 import sys
@@ -121,6 +122,43 @@ class EngineCore(unittest.TestCase):
             self.lib.sb_fx(fx, 60, 60, 120)
             self.lib.sb_trigger(0)
             self.assertGreater(self.rms(self.render(4000)), 2000, "%s went silent" % sb.FX_LIST[fx][0])
+
+    def test_every_effect_changes_the_sound_and_stays_in_range(self):
+        buf = self.tone(220.0)
+        self.lib.sb_load(0, buf, len(buf))
+        self.lib.sb_stop_all()
+        self.lib.sb_fx(0, 0, 0, 120)
+        self.render(64)
+        self.lib.sb_trigger(0)
+        dry = self.render(14000)
+        self.assertEqual(len(sb.FX_LIST), 25)
+        for fx in range(1, len(sb.FX_LIST)):
+            name = sb.FX_LIST[fx][0]
+            c1, c2 = sb.FX_DEFAULTS.get(name, [70, 60])
+            if name in ("ISOLATOR", "EQUALIZER"):
+                c1, c2 = 10, 90                                      # flat at 50, so move them off it
+            self.lib.sb_stop_all()
+            self.lib.sb_fx(0, 0, 0, 120)
+            self.render(64)
+            self.lib.sb_fx(fx, c1, c2, 120)
+            self.render(64)
+            self.lib.sb_trigger(0)
+            wet = self.render(14000)
+            self.assertNotEqual(list(wet), list(dry), "%s did nothing" % name)
+            self.assertLess(self.rms(wet), 3 * self.rms(dry), "%s is far louder than dry" % name)
+
+    def test_pitch_effect_moves_by_octaves(self):
+        buf = self.tone(220.0)
+        self.lib.sb_load(0, buf, len(buf))
+        pitch = [n for n, _, _ in sb.FX_LIST].index("PITCH")
+        for c1, want in ((100, 440.0), (0, 110.0)):
+            self.lib.sb_stop_all()
+            self.lib.sb_fx(pitch, c1, 100, 120)
+            self.render(64)
+            self.lib.sb_trigger(0)
+            out = self.render(12000)[4000:]
+            hz = sum(1 for k in range(1, len(out)) if out[k - 1] < 0 <= out[k]) * sb.RATE / len(out)
+            self.assertAlmostEqual(hz / want, 1.0, delta=0.08)
 
     def test_delay_echo_lands_on_the_beat_division(self):
         click = (self.ct.c_int16 * 50)(*([20000] * 50))
@@ -617,8 +655,8 @@ class Effects(unittest.TestCase):
         self.assertEqual(app.fx_values(), [62, 45])
         self.assertEqual(app.volume, vol, "L2/R2 turn knob 2 on this page, not the volume")
         app.move(0, -1)
-        app.move(0, -1)                                    # up twice: wraps to REVERB
-        self.assertEqual(sb.FX_LIST[app.fx][0], "REVERB")
+        app.move(0, -1)                                    # up twice: wraps to the end of the list
+        self.assertEqual(sb.FX_LIST[app.fx][0], "PITCH")             # the last effect in the list
         app.move(0, 1)
         app.move(0, 1)                                     # back to LO-FI
         app.close()
@@ -780,12 +818,12 @@ class Library(unittest.TestCase):
         self.assertEqual(app.selected, 5)
         app.on_button(app.cfg["l2"])
         self.assertEqual(app.selected, 1)                  # L2: back to bank 1, pad X
-        for _ in range(5):
+        self.assertEqual(app.lib_folders[0], sb.REC_FOLDER)  # your recordings come first
+        for _ in range(6):
             app.move(0, 1)                                 # down to 06 808
         self.assertEqual(app.lib_folders[app.lib_fi], "06 808")
-        app.move(0, -11)                                   # wraps around the folder list
-        self.assertEqual(app.lib_fi, 4)
-        app.lib_fi = 5
+        app.move(0, -len(app.lib_folders))                 # a full turn wraps back to the same folder
+        self.assertEqual(app.lib_folders[app.lib_fi], "06 808")
         app.move(1, 0)                                     # right opens the folder and plays the first sound
         self.assertEqual(app.lib_level, 1)
         self.assertGreater(app.engine.sb_active(), 0, "preview should sound")
@@ -805,10 +843,36 @@ class Library(unittest.TestCase):
             self.assertIn(app2.sounds[1][:200], f.read())
         app2.close()
 
+    def test_own_recording_can_go_on_a_pad(self):
+        card = h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        rec = os.path.join(sb.REC_DIRS[0], "rec_0007.wav")
+        os.makedirs(sb.REC_DIRS[0], exist_ok=True)
+        w = wave.open(rec, "wb")
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sb.RATE)
+        w.writeframes(struct.pack("<%dh" % 2000, *([1234] * 2000)))
+        w.close()
+        app.page = sb.LIB_PAGE
+        app.lib_fi = 0
+        app.move(1, 0)                                     # open 00 RECORDS
+        self.assertEqual(app.lib_sounds(0), ["rec_0007.wav"])
+        app.move(1, 0)                                     # put the take on the target pad (S01)
+        self.assertEqual(app.files[0], "lib/REC/rec_0007.wav")
+        self.assertEqual(len(app.sounds[0]), 4000)
+        app.close()
+        with open(os.path.join(card, "kit.json")) as f:
+            self.assertEqual(json.load(f), {"0": "REC/rec_0007.wav"})
+        app2 = sb.App(h.sdl(), False)
+        self.assertEqual(app2.files[0], "lib/REC/rec_0007.wav")
+        app2.close()
+
     def test_python_mixer_previews_too(self):
         h.fresh_card(engine="python")
         app = sb.App(h.sdl(), False)
         app.page = sb.LIB_PAGE
+        app.lib_fi = 1                                     # 01 KICKS (00 RECORDS is empty on a fresh card)
         app.move(1, 0)
         self.assertEqual(len(app.voices), 1)
         app.close()
