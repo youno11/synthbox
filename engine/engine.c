@@ -9,7 +9,8 @@
    Chain: voices -> volume -> effect -> limit -> recording and scope -> click.
    Version 5: a 16-step sequencer with 4 tracks that triggers slots inside the audio
    thread, so its timing is exact and it keeps playing while the screen is busy.
-   Version 6: 32 slots, slot 24 previews sounds from the library. */
+   Version 6: 32 slots, slot 24 previews sounds from the library.
+   Version 7: sequencer length 1..64 steps, 64-bit step masks. */
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
@@ -41,7 +42,7 @@ static volatile int metro_beat = 0;   /* beats counted since switch-on */
 static int click_pos = -1, click_accent = 0;
 #define CLICK_LEN 660                 /* 30 ms */
 
-int sb_version(void) { return 6; }
+int sb_version(void) { return 7; }
 
 /* ---- master effect ------------------------------------------------------------------- */
 enum { FX_OFF, FX_LOFI, FX_VINYL, FX_CASSETTE, FX_FILTER, FX_DELAY, FX_REVERB, FX_COUNT };
@@ -245,9 +246,9 @@ void sb_stop_all(void) { for (int v = 0; v < VOICES; v++) voices[v].active = 0; 
 
 /* ---- step sequencer: 4 tracks x 16 sixteenth-note steps ------------------------- */
 #define SEQ_TRACKS 4
-#define SEQ_STEPS 16
-static volatile int seq_on = 0, seq_bpm = 120, seq_cur = -1;
-static volatile unsigned seq_mask[SEQ_TRACKS];
+#define SEQ_MAX 64
+static volatile int seq_on = 0, seq_bpm = 120, seq_cur = -1, seq_len = 16;
+static volatile uint64_t seq_mask[SEQ_TRACKS];
 static volatile int seq_slot[SEQ_TRACKS] = {0, 1, 2, 3};
 static int seq_next = 0;
 static uint64_t seq_acc_q16 = 0;
@@ -261,10 +262,15 @@ void sb_seq(int on, int bpm) {
     if (!on) seq_cur = -1;
     seq_on = on ? 1 : 0;
 }
-void sb_seq_track(int track, int slot, unsigned mask) {
+void sb_seq_track(int track, int slot, unsigned long long mask) {
     if (track < 0 || track >= SEQ_TRACKS) return;
     seq_slot[track] = slot;
-    seq_mask[track] = mask & 0xFFFFu;
+    seq_mask[track] = (uint64_t)mask;
+}
+void sb_seq_len(int steps) {
+    if (steps < 1) steps = 1;
+    if (steps > SEQ_MAX) steps = SEQ_MAX;
+    seq_len = steps;
 }
 int sb_seq_step(void) { return seq_on ? seq_cur : -1; }
 unsigned sb_seq_count(void) { return seq_count; }
@@ -274,12 +280,13 @@ static void seq_tick(void) {
     seq_acc_q16 += 65536u;
     if (seq_acc_q16 < period_q16) return;
     seq_acc_q16 = seq_acc_q16 >= 2 * period_q16 ? 0 : seq_acc_q16 - period_q16;
-    int step = seq_next;
-    seq_next = (seq_next + 1) % SEQ_STEPS;
+    int len = seq_len;
+    int step = seq_next % len;
+    seq_next = (step + 1) % len;
     seq_cur = step;
     seq_count++;
     for (int t = 0; t < SEQ_TRACKS; t++)
-        if (seq_mask[t] & (1u << step)) sb_trigger(seq_slot[t]);
+        if (seq_mask[t] & ((uint64_t)1 << step)) sb_trigger(seq_slot[t]);
 }
 
 void sb_set_volume(int q8) { volume_q8 = q8 < 0 ? 0 : (q8 > 256 ? 256 : q8); }

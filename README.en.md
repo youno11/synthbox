@@ -11,7 +11,7 @@ A sampler for ArkOS handhelds (R36S and its clones, RK3326). 24 pads in 6 banks,
 - **24 pads, 6 banks.** Y, X, A, B play the four pads of the selected bank; the D-pad moves a cursor over the grid.
 - **Eight pages:** PADS (grid), WAVE (waveform, trimming), LIST (all samples and status), REC (recorder and metronome), KEYS (piano), FX (effects), SEQ (sequencer), LIB (library).
 - **500-sound library (LIB page):** 10 folders of 50: kicks, snares, claps, hats, perc, 808, bass, synth, keys, FX. All synthesized from code, no third-party samples. Scroll with the D-pad, each sound plays as you land on it, A puts it on a pad.
-- **Step sequencer (SEQ page)** in the style of TR drum machines: 4 tracks of 16 steps at the metronome tempo. It runs inside the audio engine, so timing is exact and it keeps playing while you switch pages.
+- **Step sequencer (SEQ page)** in the style of TR drum machines: 4 tracks, any pattern length from 1 to 64 steps, at the metronome tempo. It runs inside the audio engine, so timing is exact and it keeps playing while you switch pages.
 - **SP-404 style effects (FX page):** Lo-Fi, Vinyl, Cassette, Filter, tempo Delay, Reverb. One effect on the whole sound with two knobs; recordings capture the sound with the effect, as you hear it.
 - **Piano (KEYS page).** Any pad plays the notes of a scale; the keyboard shows the sounding notes and the engine detects the sample's own note.
 - **Metronome** with tap tempo; you hear it, the recording doesn't.
@@ -44,7 +44,7 @@ A sampler for ArkOS handhelds (R36S and its clones, RK3326). 24 pads in 6 banks,
 | D-pad and Y B A X on KEYS | scale notes, L2/R2 octave |
 | D-pad on REC | metronome: up on/off, left/right tempo, down tap |
 | FX page | up/down effect, left/right knob 1, L2/R2 knob 2 |
-| SEQ page | left/right step, Y X A B set a step, up start/stop, down clear column, L2/R2 kit |
+| SEQ page | left/right step, Y X A B set a step, up start/stop, down pattern length (left/right 1 to 64), L2 step view (16 at a time), R2 kit |
 | LIB page | up/down scroll, right or A open folder, A load sound to pad, B or left back, X listen, L2/R2 target pad |
 | START | quit to the menu |
 
@@ -54,7 +54,7 @@ The detailed guides in `docs/` are in Russian. The code comments and the in-app 
 
 ```
 bash engine/build.sh                          # build the C engine (needs: pip install ziglang)
-python3 -m unittest discover -s tests -v      # 48 tests, desktop Linux with libSDL2
+python3 -m unittest discover -s tests -v      # 50 tests, desktop Linux with libSDL2
 bash scripts/package.sh                       # dist/synthbox-pack.zip
 ```
 

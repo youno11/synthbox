@@ -100,6 +100,7 @@ class EngineCore(unittest.TestCase):
         if hasattr(self, "lib"):
             self.lib.sb_fx(0, 0, 0, 120)
             self.lib.sb_seq(0, 120)
+            self.lib.sb_seq_len(16)
             self.lib.sb_stop_all()
 
     def rms(self, a):
@@ -187,6 +188,23 @@ class EngineCore(unittest.TestCase):
         starts = [k for k in range(len(out)) if out[k] > 5000 and (k == 0 or out[k - 1] < 5000)]
         self.assertEqual(starts, [0, 11025, 22050, 33075])       # a quarter note at 120 bpm
         self.assertEqual(self.lib.sb_seq_step(), -1)
+
+    def test_sequencer_36_steps_loops_after_the_last(self):
+        click = (self.ct.c_int16 * 40)(*([12000] * 40))
+        self.lib.sb_load(0, click, 40)
+        self.lib.sb_seq_track(0, 0, (1 << 35) | 1)         # first and 36th step
+        for t in (1, 2, 3):
+            self.lib.sb_seq_track(t, 0, 0)
+        self.lib.sb_stop_all()
+        self.lib.sb_seq_len(36)
+        self.lib.sb_seq(1, 120)
+        out = self.render(int(sb.RATE * 36 * 0.125) + 100)
+        self.lib.sb_seq(0, 120)
+        self.lib.sb_seq_len(16)
+        starts = [k for k in range(len(out)) if out[k] > 5000 and (k == 0 or out[k - 1] < 5000)]
+        step = sb.RATE * 0.125                              # a 1/16 at 120 bpm
+        ceil = self.math.ceil                               # a step starts on the first sample at or after its time
+        self.assertEqual(starts, [0, ceil(35 * step), ceil(36 * step)])
 
     def test_sequencer_steps_are_recorded(self):
         click = (self.ct.c_int16 * 40)(*([12000] * 40))
@@ -665,22 +683,69 @@ class Sequencer(unittest.TestCase):
         app.close()
         with open(os.path.join(card, "state.json")) as f:
             st = json.load(f)
-        self.assertEqual(st["seq"], {"bank": 1, "masks": [1, 0, 0, 4]})
+        self.assertEqual(st["seq"], {"bank": 1, "len": 16, "masks": [1, 0, 0, 4]})
         app2 = sb.App(h.sdl(), False)
         self.assertEqual((app2.seq_bank, app2.seq_masks), (1, [1, 0, 0, 4]))
         app2.close()
 
-    def test_down_clears_the_column_and_pads_play_normally_elsewhere(self):
+    def test_down_opens_length_setting_any_length_and_steps_are_kept(self):
+        card = h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = sb.SEQ_PAGE
+        app.move(0, 1)                                     # down: length setting
+        self.assertTrue(app.seq_len_edit)
+        for _ in range(4):
+            app.move(1, 0)                                 # 16 -> 20
+        self.assertEqual(app.seq_len, 20)
+        app.draw()
+        app.move(0, 1)                                     # down again: done
+        self.assertFalse(app.seq_len_edit)
+        app.move(-1, 0)                                    # cursor wraps to step 20
+        self.assertEqual(app.seq_cursor, 19)
+        app.on_button(app.cfg["pads"]["Y"])
+        self.assertEqual(app.seq_masks[0], 1 << 19)
+        app.move(0, 1)
+        for _ in range(30):
+            app.move(-1, 0)                                # down to 1, never below
+        self.assertEqual((app.seq_len, app.seq_cursor), (1, 0))
+        app.on_button(app.cfg["pads"]["A"])                # a pad closes the setting, edits nothing
+        self.assertFalse(app.seq_len_edit)
+        self.assertEqual(app.seq_masks, [1 << 19, 0, 0, 0], "hidden steps are kept")
+        app.move(0, 1)
+        for _ in range(70):
+            app.move(1, 0)                                 # up to 64, never above
+        self.assertEqual(app.seq_len, 64)
+        self.assertEqual(app.seq_views(), 4)
+        app.move(0, 1)
+        app.page = 0
+        app.on_button(app.cfg["pads"]["Y"])
+        self.assertEqual(app.seq_masks[0], 1 << 19, "pads on other pages must not edit the pattern")
+        app.close()
+        with open(os.path.join(card, "state.json")) as f:
+            self.assertEqual(json.load(f)["seq"]["len"], 64)
+
+    def test_l2_flips_sub_views_and_cursor_follows(self):
         h.fresh_card()
         app = sb.App(h.sdl(), False)
         app.page = sb.SEQ_PAGE
-        for pad in ("Y", "X", "A", "B"):
-            app.on_button(app.cfg["pads"][pad])
-        app.move(0, 1)                                     # down: clear column 1
-        self.assertEqual(app.seq_masks, [0, 0, 0, 0])
-        app.page = 0
-        app.on_button(app.cfg["pads"]["Y"])
-        self.assertEqual(app.seq_masks, [0, 0, 0, 0], "pads on other pages must not edit the pattern")
+        app.on_button(app.cfg["l2"])                       # 16 steps: one view, stays put
+        self.assertEqual(app.seq_cursor, 0)
+        app.seq_set_len(36)                                # views 1-16, 17-32, 33-36
+        self.assertEqual((app.seq_len, app.seq_views()), (36, 3))
+        for _ in range(5):
+            app.move(1, 0)                                 # column 6
+        app.on_button(app.cfg["l2"])
+        self.assertEqual(app.seq_cursor, 21)               # same column, steps 17-32
+        app.on_button(app.cfg["l2"])
+        self.assertEqual(app.seq_cursor, 35)               # last view has 4 steps, cursor clamps to 36
+        app.on_button(app.cfg["l2"])
+        self.assertEqual(app.seq_cursor, 3)                # wraps to 1-16
+        app.seq_cursor = 15
+        app.move(1, 0)                                     # walking right past 16 opens the next view
+        self.assertEqual(app.seq_cursor // sb.SEQ_VIEW, 1)
+        app.on_button(app.cfg["pads"]["X"])
+        self.assertEqual(app.seq_masks[1], 1 << 16)
+        app.draw()
         app.close()
 
     def test_python_mixer_shows_a_note(self):

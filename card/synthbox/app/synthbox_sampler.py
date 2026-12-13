@@ -42,13 +42,14 @@ ACID = (198, 255, 0)
 DIM = (96, 100, 90)
 GRID = (40, 43, 37)
 ALERT = (255, 72, 48)
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB"]
 KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE, SEQ_PAGE, LIB_PAGE = 4, 3, 1, 5, 6, 7
 PREVIEW_SLOT = 24
 LIB_ROWS = 14
 GLOW_MS = 220
-SEQ_STEPS = 16
+SEQ_MAX = 64                         # pattern length 1..64 steps of 1/16, set with down arrow on SEQ
+SEQ_VIEW = 16                        # steps shown at once; longer patterns are split into sub-views
 # master effects, in the engine's order: name, knob 1, knob 2 (SP-404 style bus effect)
 FX_LIST = [
     ("OFF", None, None),
@@ -257,7 +258,7 @@ def load_engine():
     if lib is None:
         return None
     try:
-        if lib.sb_version() != 6:
+        if lib.sb_version() != 7:
             return None
     except AttributeError:
         return None
@@ -282,7 +283,9 @@ def load_engine():
     lib.sb_detect_period.restype = ctypes.c_int
     lib.sb_seq.argtypes = [ctypes.c_int, ctypes.c_int]
     lib.sb_seq.restype = None
-    lib.sb_seq_track.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+    lib.sb_seq_track.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_ulonglong]
+    lib.sb_seq_len.argtypes = [ctypes.c_int]
+    lib.sb_seq_len.restype = None
     lib.sb_seq_track.restype = None
     lib.sb_seq_step.argtypes = []
     lib.sb_seq_step.restype = ctypes.c_int
@@ -468,6 +471,8 @@ class App:
         self.seq_on = False
         self.seq_bank = 0
         self.seq_masks = [0] * PADS
+        self.seq_len = 16
+        self.seq_len_edit = False
         self.seq_cursor = 0
         self.seq_seen = -1
         self.load_state()
@@ -619,6 +624,10 @@ class App:
             pad = self.selected % PADS               # Y: hear what the target pad holds now
             self.bank = self.selected // PADS
         if self.page == SEQ_PAGE and not self.learn:
+            if self.seq_len_edit:
+                self.seq_len_edit = False
+                self.dirty = True
+                return
             self.seq_toggle(pad)
             return
         if self.page == KEYS_PAGE and not self.learn:
@@ -749,7 +758,8 @@ class App:
             self.fx = max(0, min(len(FX_LIST) - 1, int(st.get("fx", 0))))
             seq = dict(st.get("seq", {}))
             self.seq_bank = max(0, min(BANKS - 1, int(seq.get("bank", 0))))
-            masks = [int(m) & 0xFFFF for m in list(seq.get("masks", []))[:PADS]]
+            self.seq_len = max(1, min(SEQ_MAX, int(seq.get("len", 16))))
+            masks = [int(m) & ((1 << SEQ_MAX) - 1) for m in list(seq.get("masks", []))[:PADS]]
             self.seq_masks = masks + [0] * (PADS - len(masks))
             for name, knobs in dict(st.get("fx_knobs", {})).items():
                 if name in self.fx_knobs:
@@ -762,7 +772,7 @@ class App:
             tmp = self.state_path() + ".part"
             with open(tmp, "w") as f:
                 json.dump({"bpm": self.bpm, "fx": self.fx, "fx_knobs": self.fx_knobs,
-                           "seq": {"bank": self.seq_bank, "masks": self.seq_masks}}, f)
+                           "seq": {"bank": self.seq_bank, "len": self.seq_len, "masks": self.seq_masks}}, f)
             os.replace(tmp, self.state_path())
         except OSError as e:
             step("state not saved: %s" % e)
@@ -913,6 +923,7 @@ class App:
             return
         for t in range(PADS):
             self.engine.sb_seq_track(t, self.seq_bank * PADS + t, self.seq_masks[t])
+        self.engine.sb_seq_len(self.seq_len)
         self.engine.sb_seq(1 if self.seq_on else 0, self.bpm)
 
     def seq_changed(self):
@@ -925,6 +936,22 @@ class App:
         if not self.seq_on and self.seq_masks[track] >> self.seq_cursor & 1 and self.engine is not None:
             self.engine.sb_trigger(self.seq_bank * PADS + track)      # hear the step you set
         self.seq_changed()
+
+    def seq_set_len(self, n):
+        """pattern length 1..64; steps past the end are kept for when it grows again"""
+        self.seq_len = max(1, min(SEQ_MAX, n))
+        self.seq_cursor = min(self.seq_cursor, self.seq_len - 1)
+        self.seq_changed()
+
+    def seq_views(self):
+        return (self.seq_len + SEQ_VIEW - 1) // SEQ_VIEW
+
+    def seq_next_view(self):
+        """L2 on SEQ: next sub-view (1-16, 17-32, 33-36), the cursor keeps its column"""
+        view = (self.seq_cursor // SEQ_VIEW + 1) % self.seq_views()
+        col = self.seq_cursor % SEQ_VIEW
+        self.seq_cursor = min(view * SEQ_VIEW + col, self.seq_len - 1)
+        self.dirty = True
 
     def seq_play(self, on=None):
         self.seq_on = (not self.seq_on) if on is None else on
@@ -1012,18 +1039,26 @@ class App:
             elif dx < 0:
                 self.lib_open(0)
             return
+        if self.page == SEQ_PAGE and not self.learn and self.seq_len_edit:
+            if dx:
+                self.seq_set_len(self.seq_len + dx)
+                now = self.sdl.SDL_GetTicks()
+                self.held_dir, self.held_t0, self.held_last = (dx, 0), now, now
+            elif dy:
+                self.seq_len_edit = False                  # down (or up) closes the length setting
+                self.dirty = True
+            return
         if self.page == SEQ_PAGE and not self.learn:
             if dx:
-                self.seq_cursor = (self.seq_cursor + dx) % SEQ_STEPS
+                self.seq_cursor = (self.seq_cursor + dx) % self.seq_len
                 now = self.sdl.SDL_GetTicks()
                 self.held_dir, self.held_t0, self.held_last = (dx, 0), now, now
                 self.dirty = True
             elif dy < 0:
                 self.seq_play()
-            elif dy > 0:
-                for t in range(PADS):                      # clear the column under the cursor
-                    self.seq_masks[t] &= ~(1 << self.seq_cursor)
-                self.seq_changed()
+            elif dy > 0:                                   # open the length setting
+                self.seq_len_edit = True
+                self.dirty = True
             return
         if self.page == FX_PAGE and not self.learn:
             if dy:
@@ -1440,8 +1475,7 @@ class App:
             self.lib_note = ""
             self.dirty = True
         elif b == cfg.get("l2") and self.page == SEQ_PAGE:
-            self.seq_bank = (self.seq_bank - 1) % BANKS
-            self.seq_changed()
+            self.seq_next_view()
         elif b == cfg.get("r2") and self.page == SEQ_PAGE:
             self.seq_bank = (self.seq_bank + 1) % BANKS
             self.seq_changed()
@@ -1924,49 +1958,87 @@ class App:
         self.flush_and_present()
 
     def draw_seq(self):
-        self.chrome("< > STEP  YXAB SET  ^ PLAY  V CLEAR  L2 R2 KIT")
+        if self.seq_len_edit:
+            self.chrome("< > LENGTH  HOLD FAST  V OK")
+        else:
+            self.chrome("< > STEP  YXAB SET  ^ PLAY  V LENGTH  L2 VIEW  R2 KIT")
         state = "PLAY" if self.seq_on else "STOP"
         self.text(state, 16, 44, ACID if self.seq_on else DIM, 4)
-        info = "%d BPM  KIT B%d  STEP %02d" % (self.bpm, self.seq_bank + 1, self.seq_cursor + 1)
+        info = "%d BPM  KIT B%d  STEP %02d/%d" % (self.bpm, self.seq_bank + 1, self.seq_cursor + 1, self.seq_len)
         self.text(info, W - 16 - self.text_w(info, 2), 52, INK, 2)
         if self.engine is None:
             self.text("SEQ NEEDS THE C ENGINE", 16, 100, ALERT, 2)
             self.text("SET ENGINE C IN SETTINGS.JSON", 16, 124, DIM, 2)
             self.flush_and_present()
             return
-        x0, y0 = 150, 96
-        cw = (W - 16 - x0) // SEQ_STEPS                  # 29 px per step
-        rh = 70
+        n = self.seq_len
+        view = self.seq_cursor // SEQ_VIEW
+        first = view * SEQ_VIEW
+        shown = min(SEQ_VIEW, n - first)
         playing = self.seq_step()
-        # step numbers and the cursor column
-        for c in range(SEQ_STEPS):
+        # sub-view tabs: 1-16 / 17-32 / 33-36
+        tx = 150
+        for v in range(self.seq_views()):
+            lab = "%d-%d" % (v * SEQ_VIEW + 1, min(n, (v + 1) * SEQ_VIEW))
+            tw = self.text_w(lab, 2)
+            if v == view:
+                self.fill(tx - 5, 74, tw + 10, 16, ACID)
+                self.text(lab, tx, 77, BG, 2)
+            else:
+                hot = playing >= 0 and playing // SEQ_VIEW == v
+                self.text(lab, tx, 77, INK if hot else DIM, 2)
+            tx += tw + 22
+        if self.seq_views() > 1:
+            self.text("L2", tx, 77, DIM, 2)
+        bars = "%d STEPS = %s BAR%s" % (n, ("%g" % (n / 16.0)), "" if n == 16 else "S")
+        if self.seq_len_edit:
+            self.fill(150, 66, W - 166, 32, BG)
+            self.frame(150, 66, W - 166, 32, ACID, 2)
+            self.glow_text("< LENGTH %02d >" % n, 162, 73, 3, 1.0)
+            self.text(bars, W - 26 - self.text_w(bars, 2), 77, INK, 2)
+        x0, y0 = 150, 116
+        cw = (W - 16 - x0) // SEQ_VIEW                   # always 29 px: 16 steps per view
+        rh = 64
+        for c in range(shown):
+            step = first + c
             x = x0 + c * cw
-            lab = "%d" % (c + 1)
-            lx = x + (8 if c < 9 else 3)
-            if c == self.seq_cursor:
+            lab = "%d" % (step + 1)
+            lx = x + max(0, (cw - 3 - self.text_w(lab, 2)) // 2)
+            if step == self.seq_cursor:
                 self.fill(x, y0 - 18, cw - 3, 14, ACID)
                 self.text(lab, lx, y0 - 15, BG, 2)
             else:
-                self.text(lab, lx, y0 - 15, INK if c % 4 == 0 else DIM, 2)
+                self.text(lab, lx, y0 - 15, INK if step % 4 == 0 else DIM, 2)
         for t in range(PADS):
             y = y0 + t * rh
             slot = self.seq_bank * PADS + t
             name = self.names[slot] if slot < len(self.names) else "EMPTY"
             self.text(PAD_ORDER[t], 16, y + 10, ACID, 3)
-            first, _, rest = name.partition(" ")
-            self.text(first[:12], 44, y + 12, INK, 2)
+            first_word, _, rest = name.partition(" ")
+            self.text(first_word[:12], 44, y + 12, INK, 2)
             self.text(rest[:12], 44, y + 30, DIM, 2)
-            for c in range(SEQ_STEPS):
+            for c in range(shown):
+                step = first + c
                 x = x0 + c * cw
-                on = self.seq_masks[t] >> c & 1
-                col = ACID if on else (GRID if c // 4 % 2 == 0 else (24, 26, 22))
+                on = self.seq_masks[t] >> step & 1
+                col = ACID if on else (GRID if step // 4 % 2 == 0 else (24, 26, 22))
                 self.fill(x, y + 4, cw - 3, rh - 14, col)
-                if c == playing:
+                if step == playing:
                     self.fill(x, y + rh - 8, cw - 3, 4, ALERT if on else INK)
             self.fill(16, y + rh - 3, W - 32, 1, GRID)
-        # cursor frame around the column
-        cx = x0 + self.seq_cursor * cw
+        cx = x0 + (self.seq_cursor - first) * cw
         self.frame(cx - 2, y0 + 2, cw + 1, PADS * rh - 8, INK, 1)
+        # overview of the whole pattern, the open sub-view framed
+        oy = y0 + PADS * rh + 8
+        ow = (W - 16 - x0) // n
+        self.text("ALL", 16, oy + 2, DIM, 2)
+        for st in range(n):
+            x = x0 + st * ow
+            hits = sum(self.seq_masks[t] >> st & 1 for t in range(PADS))
+            col = ALERT if st == playing else (ACID if hits else GRID)
+            hgt = 4 + 3 * hits
+            self.fill(x, oy + 16 - hgt, max(1, ow - 1), hgt, col)
+        self.frame(x0 + first * ow - 2, oy - 2, shown * ow + 3, 22, INK, 1)
         self.flush_and_present()
 
     def draw_keys(self):
@@ -2214,8 +2286,10 @@ class App:
                             if self.held_dir[1]:
                                 self.lib_move(self.held_dir[1])
                         elif self.page == SEQ_PAGE:
-                            if self.held_dir[0]:
-                                self.seq_cursor = (self.seq_cursor + self.held_dir[0]) % SEQ_STEPS
+                            if self.held_dir[0] and self.seq_len_edit:
+                                self.seq_set_len(self.seq_len + self.held_dir[0] * (4 if held > 1200 else 1))
+                            elif self.held_dir[0]:
+                                self.seq_cursor = (self.seq_cursor + self.held_dir[0]) % self.seq_len
                                 self.dirty = True
                         elif self.page == FX_PAGE:
                             if self.held_dir[0]:
