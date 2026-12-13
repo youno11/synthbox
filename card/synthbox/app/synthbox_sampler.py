@@ -37,13 +37,18 @@ MAX_VOICES = 4
 CHUNK = 512
 QUEUE_TARGET = 1536  # samples kept queued (70 ms); override with "buffer" in settings.json
 
-BG = (10, 11, 9)
-INK = (226, 228, 216)
-ACID = (198, 255, 0)
-DIM = (96, 100, 90)
-GRID = (40, 43, 37)
-ALERT = (255, 72, 48)
-VERSION = "1.14.0"
+BG = (0, 0, 0)
+INK = (238, 238, 238)
+OP_BLUE = (52, 132, 255)
+OP_GREEN = (56, 214, 112)
+OP_WHITE = (232, 232, 232)
+OP_ORANGE = (255, 96, 40)
+ACID = OP_GREEN                      # the main accent
+DIM = (104, 104, 112)
+GRID = (36, 36, 42)
+ALERT = (255, 60, 48)
+PAD_COLORS = [OP_BLUE, OP_GREEN, OP_WHITE, OP_ORANGE]   # Y X A B, like four colour-coded encoders
+VERSION = "1.15.0"
 PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB", "SONG"]
 SONG_PAGE = 8
 KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE, SEQ_PAGE, LIB_PAGE = 4, 3, 1, 5, 6, 7
@@ -90,6 +95,15 @@ FX_DEFAULTS = {"LO-FI": [60, 40], "VINYL": [50, 50], "CASSETTE": [50, 40],
                "TREMOLO": [34, 70], "SLICER": [30, 90], "RING MOD": [50, 50], "CRUSHER": [50, 30],
                "OVERDRIVE": [40, 60], "DISTORTION": [40, 50], "WARM SAT": [50, 70], "COMPRESSOR": [50, 30],
                "TAPE ECHO": [50, 45], "PITCH": [71, 100]}
+FX_ABOUT = {"OFF": "THE SOUND AS IT IS", "LO-FI": "FEWER BITS AND LESS TOP|GRAINY OLD SAMPLER", "VINYL": "NARROW BAND AND CRACKLE|LIKE A WORN RECORD",
+            "CASSETTE": "WOBBLING TAPE, SOFT SATURATION", "FILTER": "CUTS THE TOP|DULL, FAR AWAY", "DELAY": "CLEAN ECHOES IN TIME",
+            "REVERB": "A ROOM AFTER EACH SOUND", "HP FILTER": "CUTS THE LOWS|THIN, LIKE A RADIO", "ISOLATOR": "KILL OR BOOST LOW AND HIGH",
+            "EQUALIZER": "MORE OR LESS BASS AND TREBLE", "RESONATOR": "RINGS AT ONE PITCH", "CHORUS": "A DETUNED COPY|WIDER, FLOATING",
+            "FLANGER": "A JET SWEEP", "PHASER": "SLOW MOTION INSIDE THE SOUND", "AUTO WAH": "A WAH THAT FOLLOWS THE LEVEL",
+            "TREMOLO": "VOLUME PULSES IN TIME", "SLICER": "CHOPS THE SOUND IN TIME|8 PATTERNS", "RING MOD": "TIMES A TONE|METAL AND RADIO",
+            "CRUSHER": "STAIRS INSTEAD OF A SMOOTH WAVE", "OVERDRIVE": "ROUNDS THE PEAKS|WARM DIRT", "DISTORTION": "CLIPS THE PEAKS HARD",
+            "WARM SAT": "THICKER AND WARMER", "COMPRESSOR": "QUIET UP, LOUD DOWN", "TAPE ECHO": "DARK, WOBBLY ECHOES",
+            "PITCH": "SAME SOUND, OTHER PITCH|UP TO 12 SEMITONES"}
 FX_ROWS = 14                         # effects shown at once in the FX list
 DELAY_TIMES = ["1/16", "1/8", "3/16", "1/4"]
 SCALE = [0, 2, 4, 5, 7, 9, 11, 12]              # C major, eight notes up to the next C
@@ -1803,7 +1817,9 @@ class App:
             self.text("SAVING", 16, 10, ALERT, 2)
         else:
             self.emblem(24, 16, 10)
-            self.text("SYNTHBOX/CORE-3", 40, 10, INK, 2)
+            self.text("SYNTHBOX", 40, 10, INK, 2)
+            for i, c in enumerate(PAD_COLORS):
+                self.fill(112 + i * 13, 11, 9, 9, c)
         tx = 176
         for k, name in enumerate(PAGES):
             label = "%d %s" % (k + 1, name) if k == self.page else "%d" % (k + 1)
@@ -1822,7 +1838,8 @@ class App:
         self.fill(16, 30, W - 32, 1, DIM)
         self.fill(16, 449, W - 32, 1, GRID)
         self.text(legend, 16, 458, DIM, 2)
-        self.stripes(W - 16 - 72, 457, 72, 12, ACID if self.is_playing() else GRID)
+        for i, c in enumerate(PAD_COLORS):
+            self.fill(W - 16 - 72 + i * 19, 457, 15, 12, c if self.is_playing() else GRID)
 
     def draw_pads(self):
         self.chrome("DPAD MOVE  YXAB PLAY  L1 R1 PAGE  L2 R2 VOL")
@@ -1839,7 +1856,9 @@ class App:
                 self.text(label, cx + (pw - self.text_w(label, 2)) // 2, 42, DIM, 2)
         for p, letter in enumerate(PAD_ORDER):
             ry = y0 + p * (ph + gap_y)
-            self.text(letter, 16, ry + (ph - 15) // 2, ACID if p == self.row else INK, 3)
+            self.text(letter, 16, ry + (ph - 15) // 2, PAD_COLORS[p], 3)
+            if p == self.row:
+                self.fill(10, ry + (ph - 15) // 2, 3, 15, PAD_COLORS[p])
         for b in range(BANKS):
             for p in range(PADS):
                 idx = b * PADS + p
@@ -1847,13 +1866,16 @@ class App:
                 has = idx < len(self.sounds) and self.sounds[idx] is not None
                 lit = self.flash[idx] > 0
                 in_bank = b == self.bank
+                pc = PAD_COLORS[p]
                 if lit:
-                    self.fill(x, y, pw, ph, ACID)
+                    self.fill(x, y, pw, ph, pc)
                 elif has:
                     self.fill(x, y, pw, ph, GRID if in_bank else BG)
                 if idx == self.selected:
-                    self.frame(x - 3, y - 3, pw + 6, ph + 6, ACID, 3)
-                self.frame(x, y, pw, ph, ACID if lit else (INK if in_bank and has else (DIM if has else GRID)))
+                    self.frame(x - 3, y - 3, pw + 6, ph + 6, pc, 3)
+                self.frame(x, y, pw, ph, pc if lit or (in_bank and has) else (DIM if has else GRID))
+                if in_bank and has and not lit:
+                    self.fill(x, y, pw, 3, pc)
                 ink = BG if lit else (INK if in_bank else DIM)
                 self.text("S%02d" % (idx + 1), x + 6, y + 6, BG if lit else DIM, 2)
                 name = self.names[idx] if idx < len(self.names) else "EMPTY"
@@ -1926,72 +1948,119 @@ class App:
             self.fill(16, y + 16, W - 32, 1, GRID)
         self.flush_and_present()
 
+    # FX page: a pocket LCD, a 24-key grid and two knobs
+    LCD_BG, LCD_GHOST, LCD_INK, BEZEL = (150, 164, 134), (138, 151, 123), (30, 36, 28), (34, 36, 32)
+    SEG = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd",
+           "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcfgd"}
+    BOT = [  # three frames of the little LCD robot that dances to the beat
+        ["......#.......", "......#.......", "...########...", "...#......#...", "...#.#..#.#...", "...#......#...",
+         "...#.####.#...", "...########...", ".#..######..#.", ".#..######..#.", ".#..######..#.", "....##..##....",
+         "....##..##....", "...###..###..."],
+        [".....#........", "......#.......", "...########...", "...#......#...", "...#.#..#.#...", ".#.#......#...",
+         ".#.#.####.#...", ".#.########...", ".##.######....", "....######..#.", "....######..#.", "....##..##....",
+         "...##...##....", "..###....###.."],
+        ["........#.....", ".......#......", "...########...", "...#......#...", "...#.#..#.#...", "...#......#.#.",
+         "...#.####.#.#.", "...########.#.", "....######.##.", ".#..######....", ".#..######....", "....##..##....",
+         "....##...##...", "..###....###.."],
+    ]
+
+    def seg_digit(self, ch, x, y, w, h, on, ghost):
+        t = max(3, w // 6)
+        segs = {"a": (x + t, y, w - 2 * t, t), "d": (x + t, y + h - t, w - 2 * t, t), "g": (x + t, y + h // 2 - t // 2, w - 2 * t, t),
+                "f": (x, y + t, t, h // 2 - t), "b": (x + w - t, y + t, t, h // 2 - t),
+                "e": (x, y + h // 2 + t // 2, t, h // 2 - t), "c": (x + w - t, y + h // 2 + t // 2, t, h // 2 - t)}
+        lit = self.SEG.get(ch, "")
+        for k, r in segs.items():
+            self.fill(r[0], r[1], r[2], r[3], on if k in lit else ghost)
+
+    def disc(self, cx, cy, r, col):
+        pts = [(cx + r * math.cos(a * math.pi / 12), cy + r * math.sin(a * math.pi / 12)) for a in range(24)]
+        self.fill_poly(pts, col)
+
+    def fx_frame(self):
+        """which of the three robot frames: it dances in eighths while anything plays"""
+        moving = self.is_playing() or self.song_play or self.seq_on
+        if not moving:
+            return 0
+        return (self.sdl.SDL_GetTicks() // max(60, 30000 // max(30, self.bpm))) % 3
+
     def draw_fx(self):
-        self.chrome("UP DOWN EFFECT  LEFT RIGHT KNOB 1  L2 R2 KNOB 2")
+        self.chrome("^ V EFFECT  < > KNOB 1  L2 R2 KNOB 2  YXAB PLAY")
         name, l1, l2 = FX_LIST[self.fx]
-        # left: the effect list
-        self.text("EFFECT", 16, 44, DIM, 2)
-        top = max(0, min(self.fx - FX_ROWS // 2, len(FX_LIST) - FX_ROWS))
-        for k in range(top, min(len(FX_LIST), top + FX_ROWS)):
-            n = FX_LIST[k][0]
-            y = 64 + (k - top) * 26
-            if k == self.fx:
-                self.fill(16, y - 4, 168, 22, ACID)
-                self.text("%d %s" % (k, n), 24, y + 1, BG, 2)
-            else:
-                self.text("%d %s" % (k, n), 24, y + 1, DIM if n == "OFF" else INK, 2)
-        if len(FX_LIST) > FX_ROWS:                     # scroll bar
-            bar_h = FX_ROWS * 26
-            self.fill(188, 60, 2, bar_h, GRID)
-            self.fill(188, 60 + bar_h * top // len(FX_LIST), 2, max(8, bar_h * FX_ROWS // len(FX_LIST)), DIM)
-        self.fill(196, 40, 1, 404, GRID)
-        # right: the selected effect and its two knobs
-        x0 = 212
-        self.text(name, x0, 50, ACID if self.fx else DIM, 4)
-        if self.engine is None:
-            self.text("FX NEEDS THE C ENGINE", x0, 100, ALERT, 2)
-            self.text("SET ENGINE C IN SETTINGS.JSON", x0, 124, DIM, 2)
-            self.flush_and_present()
-            return
-        if self.fx:
-            code = "FX%02d/B%d" % (self.fx, self.bank + 1)
-            self.text(code, W - 16 - self.text_w(code, 2), 58, DIM, 2)
+        bg, ghost, ink = self.LCD_BG, self.LCD_GHOST, self.LCD_INK
+        # the LCD
+        lx, ly, lw, lh = 16, 44, 392, 256
+        self.fill(lx, ly, lw, lh, self.BEZEL)
+        lx, ly, lw, lh = lx + 8, ly + 8, lw - 16, lh - 16
+        self.fill(lx, ly, lw, lh, bg)
+        num = "%02d" % self.fx
+        for i, ch in enumerate(num):
+            self.seg_digit(ch, lx + 12 + i * 40, ly + 12, 32, 56, ink, ghost)
+        self.text(name if self.fx else "OFF", lx + 104, ly + 16, ink, 3)
+        self.text("FX %02d OF %d" % (self.fx, len(FX_LIST) - 1), lx + 104, ly + 50, ghost if not self.fx else ink, 2)
+        # two segment meters
         c1, c2 = self.fx_values()
-        for row, (label, val, which) in enumerate(((l1, c1, 1), (l2, c2, 2))):
-            y = 100 + row * 70
-            if label is None:
-                self.text("KNOB %d  --" % which, x0, y, GRID, 2)
-                self.fill(x0, y + 22, W - 16 - x0, 14, GRID)
-                continue
-            hint = "< >" if which == 1 else "L2 R2"
-            self.text(label, x0, y, INK, 2)
-            self.text(hint, x0 + 120, y, DIM, 2)
-            vt = self.knob_text(which)
-            self.text(vt, W - 16 - self.text_w(vt, 3), y - 4, ACID, 3)
-            bw = W - 16 - x0
-            self.fill(x0, y + 22, bw, 14, GRID)
-            self.fill(x0, y + 22, max(2, bw * val // 100), 14, ACID)
-            for t in range(1, 10):           # ticks every 10 %
-                self.fill(x0 + bw * t // 10, y + 36, 1, 4, DIM)
-        # scope of the output, after the effect
-        sy, sh = 262, 150
-        self.fill(x0, sy, W - 16 - x0, 1, GRID)
-        self.fill(x0, sy + sh, W - 16 - x0, 1, GRID)
-        self.text("OUT", x0, sy + 8, DIM, 2)
-        samples = self.scope_samples()
+        for row, (label, val) in enumerate(((l1, c1), (l2, c2))):
+            y = ly + 92 + row * 34
+            self.text("%d" % (row + 1), lx + 12, y + 4, ink, 2)
+            for k in range(12):
+                on = label is not None and val >= (k + 1) * 100 / 12.0 - 4
+                self.fill(lx + 30 + k * 16, y, 12, 20, ink if on else ghost)
+            if label:
+                self.text(label[:8], lx + 30 + 12 * 16 + 6, y + 4, ink, 2)
+        # the robot, three frames
+        frame = self.BOT[self.fx_frame()] if self.fx else self.BOT[0]
+        px, bx, by = 5, lx + lw - 14 * 5 - 14, ly + 76
+        for r, line in enumerate(frame):
+            for c, chx in enumerate(line):
+                if chx == "#":
+                    self.fill(bx + c * px, by + r * px, px - 1, px - 1, ink)
+        # the wave after the effect, drawn in LCD ink
+        sy, sh = ly + 166, 66
+        self.fill(lx + 10, sy + sh // 2, lw - 20, 1, ghost)
+        samples = self.scope_samples() if self.engine is not None else None
         if samples:
-            n = len(samples)
-            bw = W - 16 - x0
-            mid = sy + sh // 2
-            pts = []
-            for k in range(0, bw, 2):
-                v = samples[k * n // bw]
-                pts.append((x0 + k, mid - int(v * (sh // 2 - 4) / 32768)))
-            self.lines(pts, ACID)
-        else:
-            self.fill(x0, sy + sh // 2, W - 16 - x0, 1, DIM)
-        pads = "PADS YXAB PLAY BANK %d" % (self.bank + 1)
-        self.text(pads, x0, sy + sh + 14, DIM, 2)
+            n, bw, mid = len(samples), lw - 20, sy + sh // 2
+            pts = [(lx + 10 + k, mid - int(samples[k * n // bw] * (sh // 2 - 2) / 32768)) for k in range(0, bw, 2)]
+            self.lines(pts, ink)
+        if self.engine is None:
+            self.fill(lx + 6, sy + 14, 300, 30, ALERT)
+            self.text("FX NEEDS THE C ENGINE", lx + 12, sy + 22, BG, 2)
+        # right: 24 keys, one per effect
+        gx, gy, kw, kh, gap = 424, 48, 44, 38, 6
+        for k in range(1, len(FX_LIST)):
+            col, row = (k - 1) % 4, (k - 1) // 4
+            x, y = gx + col * (kw + gap), gy + row * (kh + gap)
+            sel = k == self.fx
+            self.fill(x, y, kw, kh, ACID if sel else (30, 30, 36))
+            self.fill(x, y + kh - 3, kw, 3, (30, 150, 80) if sel else (16, 16, 20))
+            t = "%d" % k
+            self.text(t, x + (kw - self.text_w(t, 2)) // 2, y + 12, BG if sel else DIM, 2)
+        # two knobs
+        for which, (label, val) in enumerate(((l1, c1), (l2, c2))):
+            cx, cy, r = 470 + which * 100, 368, 28
+            self.disc(cx, cy, r + 3, (16, 16, 20))
+            self.disc(cx, cy, r, (52, 52, 60) if label else (30, 30, 36))
+            if label:
+                a = math.radians(-225 + 270 * val / 100.0)
+                ex, ey = cx + (r - 6) * math.cos(a), cy + (r - 6) * math.sin(a)
+                kc = OP_BLUE if which == 0 else OP_GREEN
+                self.disc(cx, cy, r, kc)
+                self.disc(cx, cy, r - 7, (20, 20, 24))
+                for o in (-1, 0, 1):
+                    self.lines([(cx + o, cy), (int(ex) + o, int(ey))], OP_WHITE)
+                    self.lines([(cx, cy + o), (int(ex), int(ey) + o)], OP_WHITE)
+                vt = self.knob_text(which + 1)
+                self.text(vt, cx - self.text_w(vt, 2) // 2, cy + r + 10, INK, 2)
+                self.text(label[:7], cx - self.text_w(label[:7], 2) // 2, cy - r - 22, DIM, 2)
+            hint = "< >" if which == 0 else "L2 R2"
+            self.text(hint, cx - self.text_w(hint, 2) // 2, cy + r + 30, DIM, 2)
+        # left bottom: what the effect does
+        about = FX_ABOUT.get(name, "")
+        self.text(name if self.fx else "NO EFFECT", 16, 318, ACID if self.fx else DIM, 3)
+        for i, line in enumerate(about.split("|")):
+            self.text(line, 16, 350 + i * 20, INK, 2)
+        self.text("BANK %d  BPM %d" % (self.bank + 1, self.bpm), 16, 420, DIM, 2)
         self.flush_and_present()
 
     def fill_poly(self, pts, col):
@@ -2060,11 +2129,11 @@ class App:
         """a list row on a grey plate; state 0 idle, 1 dim column, 2 picked but other column, 3 selected (glows)"""
         if state == 3:
             mix = lambda a, b: tuple(int(a[i] + (b[i] - a[i]) * k) for i in range(3))
-            self.fill(x, y - 4, w, 20, mix((40, 42, 38), (52, 80, 6)))
-            self.frame(x, y - 4, w, 20, mix((40, 42, 38), ACID), 1)
+            self.fill(x, y - 4, w, 20, mix((40, 40, 46), (20, 80, 44)))
+            self.frame(x, y - 4, w, 20, mix((40, 40, 46), ACID), 1)
             self.glow_text(label, x + 8, y + 1, 2, k)
         else:
-            plate = {0: (40, 42, 38), 1: (26, 28, 24), 2: (40, 42, 38)}[state]
+            plate = {0: (40, 40, 46), 1: (24, 24, 28), 2: (40, 40, 46)}[state]
             ink = {0: (150, 154, 144), 1: (80, 84, 76), 2: INK}[state]
             self.fill(x, y - 4, w, 20, plate)
             self.text(label, x + 8, y + 1, ink, 2)
@@ -2225,7 +2294,7 @@ class App:
             x = x0 + tw * start // song.total
             w = max(2, tw * steps // song.total - 2)
             cur = start <= pos < start + steps
-            self.fill(x, ty, w, 14, ACID if cur else (44, 46, 42))
+            self.fill(x, ty, w, 14, ACID if cur else (44, 44, 50))
             if w > 40:
                 self.text(name[:w // 8], x + 3, ty + 3, BG if cur else DIM, 2)
         self.fill(x0 + tw * pos // max(1, song.total), ty - 4, 2, 22, ALERT)
@@ -2250,7 +2319,7 @@ class App:
                 hit = self.song_hits.get(idx)
                 lit = hit is not None and now - hit[0] < 180
                 used = idx in song.pads
-                self.fill(x, y, cw - 4, ch - 4, ACID if lit else ((40, 42, 38) if used else (24, 25, 22)))
+                self.fill(x, y, cw - 4, ch - 4, PAD_COLORS[p] if lit else ((40, 40, 46) if used else (18, 18, 22)))
                 nm = self.names[idx] if idx < len(self.names) else ""
                 self.text(nm[:12], x + 3, y + 5, BG if lit else (INK if used else DIM), 2)
                 if hit is not None and hit[1] is not None:
@@ -2312,7 +2381,7 @@ class App:
                     self.text(w2[:5], x + 3, y + 22, BG, 2)
                 else:
                     lib = self.files[idx] is not None and str(self.files[idx]).startswith("lib/")
-                    self.fill(x, y, cw - 4, ch - 4, (40, 42, 38) if lib else (28, 30, 26))
+                    self.fill(x, y, cw - 4, ch - 4, (40, 40, 46) if lib else (26, 26, 30))
                     self.text(w1[:5], x + 3, y + 6, INK, 2)
                     self.text(w2[:5], x + 3, y + 22, DIM, 2)
                     if self.flash[idx]:
@@ -2397,7 +2466,7 @@ class App:
             y = y0 + t * rh
             slot = self.seq_bank * PADS + t
             name = self.names[slot] if slot < len(self.names) else "EMPTY"
-            self.text(PAD_ORDER[t], 16, y + 10, ACID, 3)
+            self.text(PAD_ORDER[t], 16, y + 10, PAD_COLORS[t], 3)
             first_word, _, rest = name.partition(" ")
             self.text(first_word[:12], 44, y + 12, INK, 2)
             self.text(rest[:12], 44, y + 30, DIM, 2)
@@ -2405,7 +2474,7 @@ class App:
                 step = first + c
                 x = x0 + c * cw
                 on = self.seq_masks[t] >> step & 1
-                col = ACID if on else (GRID if step // 4 % 2 == 0 else (24, 26, 22))
+                col = PAD_COLORS[t] if on else (GRID if step // 4 % 2 == 0 else (20, 20, 24))
                 self.fill(x, y + 4, cw - 3, rh - 14, col)
                 if step == playing:
                     self.fill(x, y + rh - 8, cw - 3, 4, ALERT if on else INK)
@@ -2763,6 +2832,9 @@ class App:
                                 self.set_fx(d1=self.held_dir[0] * (4 if held > 1200 else 1))
                         elif self.held_dir[0]:
                             self.set_metro(bpm=self.bpm + self.held_dir[0] * (5 if held > 1500 else 1))
+                if self.page == FX_PAGE and self.fx and self.fx_frame() != getattr(self, "fx_frame_seen", 0):
+                    self.fx_frame_seen = self.fx_frame()
+                    self.dirty = True
                 if self.page == LIB_PAGE and self.sdl.SDL_GetTicks() - self.lib_glow_t0 < GLOW_MS + 40:
                     self.dirty = True
                 if self.song_play:
