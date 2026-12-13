@@ -168,6 +168,43 @@ SONGS.append({"file": "07 DVOR", "name": "DVOR", "bpm": 82,
                sec("HOME", 12, ["beat", "keys", "bells", "cat2"], ["CASSETTE", 25, 35])]})
 
 
+# 8. LEVEL UP: bright chiptune EDM at 145 in C major: square arpeggios, octave bass, snare-roll build, pumping drop
+K_PUNCH, C_SNAP, H_CLOSED, S_TIGHT = "01 KICKS/006 KICK PUNCH.wav", "03 CLAPS/003 CLAP SNAP.wav", "04 HATS/001 HAT CLOSED.wav", "02 SNARES/004 SNARE TIGHT.wav"
+ARP = " ".join(["C4 E4 G4 C5 G4 E4 C4 E4"] * 2 + ["A3 C4 E4 A4 E4 C4 A3 C4"] * 2 + ["F3 A3 C4 F4 C4 A3 F3 A3"] * 2 + ["G3 B3 D4 G4 D4 B3 G3 B3"] * 2)
+LEAD = "E5 . G5 . A5 G5 E5 .  C5 . E5 . G5 . E5 .  F5 . A5 . C6 A5 G5 .  D5 . G5 . B5 . G5 ."
+OCT = "C2 C3 C2 C3 C2 C3 C2 C3  A1 A2 A1 A2 A1 A2 A1 A2  F1 F2 F1 F2 F1 F2 F1 F2  G1 G2 G1 G2 G1 G2 G1 G2"
+SONGS.append({"file": "08 LEVEL UP", "name": "LEVEL UP", "bpm": 145,
+  "pads": {"1Y": K_PUNCH, "1X": C_SNAP, "1A": H_CLOSED, "1B": S_TIGHT, "3Y": SQUARE, "3B": BOX, "2X": ACID, "2B": PLUCK,
+           "4B": RISER, "3X": LASER, "4A": IMPACT, "6B": FIGHT},
+  "parts": {"drums": {"len": 64, "lanes": [{"pad": "1Y", "hits": "x...x...x...x..." * 4},
+                                          {"pad": "1X", "hits": "....x.......x..." * 4},
+                                          {"pad": "1A", "hits": "..x...x...x...x." * 4, "vol": 70},
+                                          {"pad": "1B", "hits": "." * 60 + "xxxx", "vol": 80}]},
+            "arp": {"lanes": [{"pad": "3Y", "notes": ARP, "vol": 42}]},
+            "lead": {"lanes": [{"pad": "2B", "notes": LEAD, "step": 2, "vol": 70}]},
+            "box": {"lanes": [{"pad": "3B", "notes": LEAD, "step": 2, "vol": 70}]},
+            "bass": {"lanes": [{"pad": "2X", "notes": OCT, "step": 2, "vol": 72}]},
+            "roll4": {"len": 16, "lanes": [{"pad": "1B", "hits": "x...x...x...x...", "vol": 70}]},
+            "roll8": {"len": 16, "lanes": [{"pad": "1B", "hits": "x.x.x.x.x.x.x.x.", "vol": 80}]},
+            "roll16": {"len": 16, "lanes": [{"pad": "1B", "hits": "xxxxxxxxxxxxxxxx", "vol": 90}]},
+            "kick4": {"len": 16, "lanes": [{"pad": "1Y", "hits": "x...x...x...x...", "vol": 80}]},
+            "rise": once("4B", 90), "zap": {"len": 64, "lanes": [{"pad": "3X", "hits": "x", "vol": 60}]},
+            "drop": {"len": 4096, "lanes": [{"pad": "4A", "hits": "x"}, {"pad": "6B", "hits": "x"}]}},
+  "sections": [sec("INTRO", 8, ["box"], ["FILTER", 40, 30]),
+               sec("BUILD", 4, ["arp", "roll4", "kick4", "rise"], ["HP FILTER", 30, 30]),
+               sec("BUILD 2", 2, ["arp", "roll8"], ["HP FILTER", 50, 35]),
+               sec("BUILD 3", 1, ["roll16"], ["HP FILTER", 70, 40]),
+               sec("GAP", 1, [], None),
+               sec("DROP", 16, ["drop", "drums", "arp", "lead", "bass", "zap"], ["TREMOLO", 10, 60]),
+               sec("BREAK", 8, ["box", "bass"], ["SLICER", 40, 70]),
+               sec("BUILD 4", 4, ["arp", "roll4", "kick4", "rise"], ["HP FILTER", 30, 30]),
+               sec("BUILD 5", 2, ["arp", "roll8"], ["HP FILTER", 50, 35]),
+               sec("BUILD 6", 1, ["roll16"], ["HP FILTER", 70, 40]),
+               sec("GAP 2", 1, [], None),
+               sec("DROP 2", 16, ["drop", "drums", "arp", "lead", "bass", "zap"], ["CRUSHER", 30, 40]),
+               sec("OUT", 4, ["box"], ["TAPE ECHO", 50, 45])]})
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for f in os.listdir(OUT):

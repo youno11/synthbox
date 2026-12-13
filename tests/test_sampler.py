@@ -996,11 +996,42 @@ class Songs(unittest.TestCase):
             self.assertNotIn("BELL", f.read())               # a song never changes your saved kit
         app.close()
 
+    def test_link_hands_the_song_to_vhs_and_takes_it_back(self):
+        card = h.fresh_card()
+        link = os.path.join(card, "link")
+        fake_vhs = os.path.join(card, "vhs.py")
+        open(fake_vhs, "w").close()
+        songs = os.path.join(h.ROOT, "card", "synthbox", "songs")
+        old = (sb.LINK_DIR, sb.VHS_APPS, sb.SONG_DIRS)
+        sb.LINK_DIR, sb.VHS_APPS, sb.SONG_DIRS = link, [fake_vhs], [songs]
+        try:
+            app = sb.App(h.sdl(), False)
+            app.page = sb.SONG_PAGE
+            app.song_i = 1
+            app.move(1, 0)                                   # play LEVEL 1
+            app.on_button(app.cfg["r2"])                     # R2: open VHS
+            self.assertFalse(app.running)
+            with open(os.path.join(link, "handoff.json")) as f:
+                hand = json.load(f)
+            self.assertEqual((hand["to"], os.path.basename(hand["song"])), ("vhs", "02 LEVEL 1.json"))
+            app.close()
+            with open(os.path.join(link, "handoff.json"), "w") as f:   # VHS gives it back at step 96
+                json.dump({"to": "synthbox", "from": "vhs", "song": hand["song"], "pos": 96}, f)
+            app2 = sb.App(h.sdl(), False)
+            self.assertEqual(app2.splash_ms, 0)              # no boot poster on the way back
+            app2.take_handoff()
+            self.assertEqual((app2.page, app2.song_i, app2.song_play), (sb.SONG_PAGE, 1, True))
+            self.assertGreaterEqual(app2.song_pos(), 96)
+            self.assertFalse(os.path.exists(os.path.join(link, "handoff.json")))
+            app2.close()
+        finally:
+            sb.LINK_DIR, sb.VHS_APPS, sb.SONG_DIRS = old
+
     def test_shipped_songs_parse_and_their_sounds_exist(self):
         import synthbox_song as ss
         root = os.path.join(h.ROOT, "card", "synthbox")
         files = sorted(glob.glob(os.path.join(root, "songs", "*.json")))
-        self.assertEqual(len(files), 7)
+        self.assertEqual(len(files), 8)
         fx_names = {n for n, _, _ in sb.FX_LIST}
         for path in files:
             song = ss.load_song(path)

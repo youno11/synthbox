@@ -32,7 +32,8 @@ if [ -f "$FLAG" ]; then exec "$@"; fi
   PY=/home/ark/synthbox/synthbox_sampler.py
   [ -f /roms/synthbox/app/synthbox_sampler.py ] && PY=/roms/synthbox/app/synthbox_sampler.py
   cd /home/ark/synthbox 2>/dev/null
-  python3 "$PY" --boot
+  [ -f /roms/synthbox/app/link_chain.sh ] && CHAIN="bash /roms/synthbox/app/link_chain.sh" || CHAIN=python3
+  $CHAIN "$PY" --boot
   echo "sampler exit code $?"
 } >> "$LOG" 2>&1
 exec "$@"

@@ -48,7 +48,7 @@ DIM = (104, 104, 112)
 GRID = (36, 36, 42)
 ALERT = (255, 60, 48)
 PAD_COLORS = [OP_BLUE, OP_GREEN, OP_WHITE, OP_ORANGE]   # Y X A B, like four colour-coded encoders
-VERSION = "1.15.0"
+VERSION = "1.16.0"
 PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB", "SONG"]
 SONG_PAGE = 8
 KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE, SEQ_PAGE, LIB_PAGE = 4, 3, 1, 5, 6, 7
@@ -434,6 +434,8 @@ LOADED_FILES = []
 SAMPLE_DIRS = [os.path.expanduser("~/synthbox/samples"), "/roms/synthbox/samples"]
 LIBRARY_DIRS = ["/roms/synthbox/library", os.path.expanduser("~/synthbox/library")]
 KIT_FILES = ["/roms/synthbox/kit.json"]
+LINK_DIR = "/roms/synthbox/link"           # Synthbox Link: hand-over between this app and Synthbox VHS
+VHS_APPS = ["/roms/synthbox-vhs/vhs.py"]
 SONG_DIRS = ["/roms/synthbox/songs", os.path.expanduser("~/synthbox/songs"), os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "songs")]
 TRIM_FILES = ["/roms/synthbox/trims.json"]
 MIN_TRIM = RATE // 20          # shortest allowed sample: 50 ms
@@ -641,6 +643,12 @@ class App:
             self.splash_ms = int(float(settings.get("splash_seconds", SPLASH_SECONDS)) * 1000)
         except (TypeError, ValueError):
             self.splash_ms = int(SPLASH_SECONDS * 1000)
+        try:
+            with open(os.path.join(LINK_DIR, "handoff.json")) as f:
+                if json.load(f).get("to") == "synthbox":
+                    self.splash_ms = 0          # back from VHS: no boot poster again
+        except (OSError, ValueError, AttributeError):
+            pass
         if not learn and self.splash_ms > 0:
             self.load_poster()
         if self.poster:
@@ -1602,6 +1610,8 @@ class App:
         elif b == cfg.get("r2") and self.page == SEQ_PAGE:
             self.seq_bank = (self.seq_bank + 1) % BANKS
             self.seq_changed()
+        elif b == cfg.get("r2") and self.page == SONG_PAGE:
+            self.open_vhs()
         elif b == cfg.get("l2") and self.page == FX_PAGE:
             self.set_fx(d2=-5)
         elif b == cfg.get("r2") and self.page == FX_PAGE:
@@ -2172,6 +2182,54 @@ class App:
                 self.song_from = self.song.sections[max(0, k - 1)][1]
         self.dirty = True
 
+    def write_handoff(self, data):
+        try:
+            os.makedirs(LINK_DIR, exist_ok=True)
+            tmp = os.path.join(LINK_DIR, "handoff.json.part")
+            with open(tmp, "w") as f:
+                json.dump(data, f)
+            os.replace(tmp, os.path.join(LINK_DIR, "handoff.json"))
+            return True
+        except OSError as e:
+            step("link: cannot write handoff: %s" % e)
+            return False
+
+    def open_vhs(self):
+        """R2 on SONG: hand the song (and where it is) to Synthbox VHS, which opens next"""
+        if not any(os.path.exists(p) for p in VHS_APPS):
+            self.song_err = "INSTALL SYNTHBOX VHS FIRST"
+            self.dirty = True
+            return
+        if not self.songs:
+            return
+        pos = max(0, self.song_pos()) if self.song_play else self.song_from
+        if self.write_handoff({"to": "vhs", "from": "synthbox", "song": self.songs[self.song_i],
+                               "pos": int(pos if self.song_loaded == self.song_i else 0), "t": int(time.time())}):
+            step("link: handing over to vhs")
+            self.running = False
+
+    def take_handoff(self):
+        """coming back from Synthbox VHS: open SONG on the same song, playing from where it was"""
+        path = os.path.join(LINK_DIR, "handoff.json")
+        try:
+            with open(path) as f:
+                h = json.load(f)
+        except (OSError, ValueError):
+            return
+        if h.get("to") != "synthbox":
+            return
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        song = h.get("song")
+        if song in self.songs:
+            self.page = SONG_PAGE
+            self.song_i = self.songs.index(song)
+            if self.song_load(self.song_i):
+                self.song_start(max(0, int(h.get("pos", 0))))
+            step("link: back from vhs on %s" % os.path.basename(song))
+
     def song_load(self, i):
         """read a song file, put its sounds on the pads (for this session) and hand it to the engine"""
         self.song_stop()
@@ -2261,7 +2319,7 @@ class App:
         self.dirty = True
 
     def draw_song(self):
-        self.chrome("^ V SONG  > PLAY NEXT PART  < STOP BACK  YXAB PLAY ALONG")
+        self.chrome("^ V SONG  > PLAY NEXT  < STOP  R2 VHS  YXAB PLAY")
         self.text("SONGS", 16, 44, INK, 3)
         if not self.songs:
             self.text("NO SONGS FOUND", 16, 84, ALERT, 2)
@@ -2800,6 +2858,10 @@ class App:
 
     def run(self, max_frames=0, on_frame=None):
         self.hold_poster()
+        try:
+            self.take_handoff()
+        except Exception:
+            step("link: handoff failed:\n" + traceback.format_exc())
         n = 0
         last_draw = 0
         while self.running:
