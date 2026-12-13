@@ -1,0 +1,159 @@
+{
+ "name": "NO SIGNAL",
+ "bpm": 110,
+ "pads": {
+  "1Y": "START/01_phonk_kick.wav",
+  "1X": "02 SNARES/001 SNARE LOFI.wav",
+  "1B": "04 HATS/002 HAT TICK.wav",
+  "5A": "05 PERC/002 PERC RIM.wav",
+  "2X": "06 808/010 808 A1.wav",
+  "4A": "10 FX/006 FX VOX A.wav",
+  "6A": "11 CHILDHOOD/007 PLAYGROUND 2.wav",
+  "2B": "START/22_vinyl_crackle.wav"
+ },
+ "parts": {
+  "beat": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x......x..x....."
+    },
+    {
+     "pad": "1X",
+     "hits": "....x.......x..."
+    },
+    {
+     "pad": "1B",
+     "hits": "x.xxx.x.x.xxx.x.",
+     "vol": 55
+    }
+   ]
+  },
+  "rim": {
+   "len": 12,
+   "lanes": [
+    {
+     "pad": "5A",
+     "hits": "x..x..x..x..",
+     "vol": 70
+    }
+   ]
+  },
+  "bass": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": "A1 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  F1 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  C2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  G1 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .",
+     "vol": 90
+    }
+   ]
+  },
+  "vox": {
+   "len": 80,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x",
+     "vol": 85
+    },
+    {
+     "pad": "4A",
+     "notes": ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . E5",
+     "vol": 45
+    }
+   ]
+  },
+  "static": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "2B",
+     "hits": "x",
+     "vol": 80
+    }
+   ]
+  },
+  "yard": {
+   "len": 192,
+   "lanes": [
+    {
+     "pad": "6A",
+     "hits": "x",
+     "vol": 80
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "STATIC",
+   "bars": 8,
+   "play": [
+    "static",
+    "yard",
+    "vox"
+   ],
+   "fx": [
+    "RING MOD",
+    30,
+    50
+   ]
+  },
+  {
+   "name": "BASS",
+   "bars": 8,
+   "play": [
+    "bass",
+    "yard",
+    "static"
+   ],
+   "fx": [
+    "WARM SAT",
+    50,
+    60
+   ]
+  },
+  {
+   "name": "SIGNAL",
+   "bars": 24,
+   "play": [
+    "beat",
+    "rim",
+    "bass"
+   ],
+   "fx": [
+    "CRUSHER",
+    55,
+    60
+   ]
+  },
+  {
+   "name": "LOST",
+   "bars": 16,
+   "play": [
+    "rim",
+    "vox",
+    "yard",
+    "static"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    50,
+    55
+   ]
+  },
+  {
+   "name": "CUT",
+   "bars": 8,
+   "play": [
+    "yard"
+   ],
+   "fx": [
+    "FILTER",
+    30,
+    30
+   ]
+  }
+ ]
+}

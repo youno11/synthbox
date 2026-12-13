@@ -21,6 +21,7 @@ import platform
 import re
 import traceback
 import struct
+import synthbox_song
 import sys
 import wave
 
@@ -42,8 +43,9 @@ ACID = (198, 255, 0)
 DIM = (96, 100, 90)
 GRID = (40, 43, 37)
 ALERT = (255, 72, 48)
-VERSION = "1.13.0"
-PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB"]
+VERSION = "1.14.0"
+PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB", "SONG"]
+SONG_PAGE = 8
 KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE, SEQ_PAGE, LIB_PAGE = 4, 3, 1, 5, 6, 7
 PREVIEW_SLOT = 24
 LIB_ROWS = 13
@@ -292,7 +294,7 @@ def load_engine():
     if lib is None:
         return None
     try:
-        if lib.sb_version() != 8:
+        if lib.sb_version() != 9:
             return None
     except AttributeError:
         return None
@@ -325,6 +327,16 @@ def load_engine():
     lib.sb_seq_step.restype = ctypes.c_int
     lib.sb_fx.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
     lib.sb_fx.restype = None
+    lib.sb_song_clear.argtypes = []
+    lib.sb_song_clear.restype = None
+    lib.sb_song_add.argtypes = [ctypes.c_uint, ctypes.c_int, ctypes.c_uint, ctypes.c_int]
+    lib.sb_song_add.restype = ctypes.c_int
+    lib.sb_song_fx.argtypes = [ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+    lib.sb_song_fx.restype = ctypes.c_int
+    lib.sb_song_play.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
+    lib.sb_song_play.restype = None
+    lib.sb_song_pos.argtypes = []
+    lib.sb_song_pos.restype = ctypes.c_int
     lib.sb_metro.argtypes = [ctypes.c_int, ctypes.c_int]
     lib.sb_metro.restype = None
     lib.sb_metro_beat.argtypes = []
@@ -408,6 +420,7 @@ LOADED_FILES = []
 SAMPLE_DIRS = [os.path.expanduser("~/synthbox/samples"), "/roms/synthbox/samples"]
 LIBRARY_DIRS = ["/roms/synthbox/library", os.path.expanduser("~/synthbox/library")]
 KIT_FILES = ["/roms/synthbox/kit.json"]
+SONG_DIRS = ["/roms/synthbox/songs", os.path.expanduser("~/synthbox/songs"), os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "songs")]
 TRIM_FILES = ["/roms/synthbox/trims.json"]
 MIN_TRIM = RATE // 20          # shortest allowed sample: 50 ms
 FADE = 64                      # samples of fade at trimmed edges, avoids clicks
@@ -506,6 +519,15 @@ class App:
         self.lib_wave = None        # (path, bytes) of the highlighted sound
         self.lib_note = ""
         self.preview_buf = None
+        self.songs = self.find_songs()
+        self.song_i = 0
+        self.song = None            # the loaded Song
+        self.song_loaded = -1
+        self.song_play = False
+        self.song_from = 0
+        self.song_seen = -2
+        self.song_hits = {}         # slot -> (ticks, midi or None) for lighting the pad map
+        self.song_err = ""
         self.seq_on = False
         self.seq_bank = 0
         self.seq_masks = [0] * PADS
@@ -1126,6 +1148,9 @@ class App:
                     self.lib_assign()                      # right on a sound: put it on the target pad
             elif dx < 0:
                 self.lib_open(0)
+            return
+        if self.page == SONG_PAGE and not self.learn:
+            self.song_move(dx, dy)
             return
         if self.page == SEQ_PAGE and not self.learn and self.seq_len_edit:
             if dx:
@@ -2044,6 +2069,196 @@ class App:
             self.fill(x, y - 4, w, 20, plate)
             self.text(label, x + 8, y + 1, ink, 2)
 
+    # songs
+    def find_songs(self):
+        found, seen = [], set()
+        for d in SONG_DIRS:
+            if not os.path.isdir(d):
+                continue
+            for f in sorted(os.listdir(d)):
+                if f.lower().endswith(".json") and not f.startswith(".") and f not in seen:
+                    seen.add(f)
+                    found.append(os.path.join(d, f))
+        return found
+
+    def song_move(self, dx, dy):
+        if dy and self.songs:
+            self.song_i = (self.song_i + dy) % len(self.songs)
+        elif dx > 0:
+            if self.song_loaded != self.song_i or self.song is None:
+                if self.song_load(self.song_i):
+                    self.song_start(0)
+            elif self.song_play:
+                k = self.song.section_at(max(0, self.song_pos()))
+                if k + 1 < len(self.song.sections):
+                    self.song_start(self.song.sections[k + 1][1])
+            else:
+                self.song_start(self.song_from)
+        elif dx < 0 and self.song is not None:
+            if self.song_play:
+                self.song_from = self.song.sections[self.song.section_at(max(0, self.song_pos()))][1]
+                self.song_stop()
+            else:
+                k = self.song.section_at(self.song_from)
+                self.song_from = self.song.sections[max(0, k - 1)][1]
+        self.dirty = True
+
+    def song_load(self, i):
+        """read a song file, put its sounds on the pads (for this session) and hand it to the engine"""
+        self.song_stop()
+        self.song_err = ""
+        try:
+            song = synthbox_song.load_song(self.songs[i])
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            self.song_err = str(e)[:60].upper()
+            step("song %s: %s" % (self.songs[i], e))
+            return False
+        for slot, rel in song.pads.items():
+            data = self.lib_read(rel)
+            if not data or slot >= len(self.sounds):
+                self.song_err = ("MISSING " + rel)[:60].upper()
+                step("song sound missing: %s" % rel)
+                continue
+            self.sounds[slot] = data
+            self.names[slot] = clean_name(os.path.basename(rel))
+            self.files[slot] = "song/" + rel
+            self.trims.pop(slot, None)
+            self.root_cache.pop(slot, None)
+            self.play[slot] = self.build_play(slot)
+            self.engine_load(slot)
+        self.song, self.song_loaded, self.song_from = song, i, 0
+        if self.engine is None:
+            self.song_err = "SONGS NEED THE C ENGINE"
+            return False
+        fx_index = {name: k for k, (name, _, _) in enumerate(FX_LIST)}
+        self.sdl.SDL_LockAudioDevice(self.dev)
+        self.engine.sb_song_clear()
+        for st, slot, midi, vol in song.events:
+            rate = 0
+            if midi is not None:
+                root = self.root_of(slot)
+                r = 2 ** ((midi - (root if root is not None else 60.0)) / 12.0)
+                rate = int(65536 * max(1 / 64.0, min(16.0, r)))
+            self.engine.sb_song_add(st, slot, rate, int(255 * max(0.0, min(1.0, vol))))
+        for st, name, c1, c2 in song.fx:
+            self.engine.sb_song_fx(st, fx_index.get(name, 0), c1, c2)
+        self.sdl.SDL_UnlockAudioDevice(self.dev)
+        return True
+
+    def song_start(self, from_step):
+        if self.song is None or self.engine is None:
+            return
+        if self.seq_on:
+            self.seq_play(False)
+        self.song_hits = {}
+        self.song_seen = from_step - 1
+        self.song_ev = 0
+        while self.song_ev < len(self.song.events) and self.song.events[self.song_ev][0] < from_step:
+            self.song_ev += 1
+        self.sdl.SDL_LockAudioDevice(self.dev)
+        self.engine.sb_song_play(1, self.song.bpm, from_step, self.song.total)
+        self.sdl.SDL_UnlockAudioDevice(self.dev)
+        self.song_play = True
+
+    def song_stop(self):
+        if self.song_play and self.engine is not None:
+            self.sdl.SDL_LockAudioDevice(self.dev)
+            self.engine.sb_song_play(0, 120, 0, 0)
+            self.sdl.SDL_UnlockAudioDevice(self.dev)
+            self.apply_fx()                       # your own effect comes back
+        self.song_play = False
+
+    def song_pos(self):
+        return self.engine.sb_song_pos() if self.engine is not None else -1
+
+    def song_poll(self):
+        pos = self.song_pos()
+        if pos < 0:                               # reached the end
+            self.song_play = False
+            self.song_from = 0
+            self.apply_fx()
+            self.dirty = True
+            return
+        if pos == self.song_seen:
+            return
+        now = self.sdl.SDL_GetTicks()
+        evs = self.song.events
+        while self.song_ev < len(evs) and evs[self.song_ev][0] <= pos:
+            st, slot, midi, vol = evs[self.song_ev]
+            if st > self.song_seen:
+                self.song_hits[slot] = (now, midi)
+            self.song_ev += 1
+        self.song_seen = pos
+        self.dirty = True
+
+    def draw_song(self):
+        self.chrome("^ V SONG  > PLAY NEXT PART  < STOP BACK  YXAB PLAY ALONG")
+        self.text("SONGS", 16, 44, INK, 3)
+        if not self.songs:
+            self.text("NO SONGS FOUND", 16, 84, ALERT, 2)
+            self.text("PUT .JSON FILES IN SYNTHBOX/SONGS", 16, 104, DIM, 2)
+            self.flush_and_present()
+            return
+        k = min(1.0, (self.sdl.SDL_GetTicks() - self.lib_glow_t0) / float(GLOW_MS))
+        for i, path in enumerate(self.songs[:14]):
+            label = os.path.splitext(os.path.basename(path))[0].upper()[:14]
+            state = 3 if i == self.song_i else (2 if i == self.song_loaded else 0)
+            self.plate(16, 78 + i * 24, 150, label, state, k)
+        x0 = 186
+        song = self.song
+        if song is None or self.song_loaded != self.song_i:
+            self.text("> TO LOAD AND PLAY", x0, 84, DIM, 2)
+            if self.song_err:
+                self.text(self.song_err[:34], x0, 110, ALERT, 2)
+            self.flush_and_present()
+            return
+        pos = self.song_pos() if self.song_play else self.song_from
+        pos = max(0, pos)
+        bar, beat = pos // 16 + 1, pos % 16 // 4 + 1
+        total_s = int(song.seconds())
+        now_s = int(pos * 15.0 / song.bpm)
+        self.text(song.name[:18], x0, 44, ACID if self.song_play else INK, 3)
+        self.text("%d BPM  BAR %d.%d  %d:%02d / %d:%02d" % (song.bpm, bar, beat, now_s // 60, now_s % 60, total_s // 60, total_s % 60), x0, 74, DIM, 2)
+        # timeline of sections
+        tw, ty = W - 16 - x0, 96
+        for name, start, steps, parts in song.sections:
+            x = x0 + tw * start // song.total
+            w = max(2, tw * steps // song.total - 2)
+            cur = start <= pos < start + steps
+            self.fill(x, ty, w, 14, ACID if cur else (44, 46, 42))
+            if w > 40:
+                self.text(name[:w // 8], x + 3, ty + 3, BG if cur else DIM, 2)
+        self.fill(x0 + tw * pos // max(1, song.total), ty - 4, 2, 22, ALERT)
+        k = song.section_at(pos)
+        name, start, steps, parts = song.sections[k]
+        self.text("PART %s" % name, x0, 122, INK, 2)
+        self.text("PLAYS " + " ".join(p.upper() for p in parts)[:28], x0, 140, DIM, 2)
+        fxs = [f for f in song.fx if f[0] <= pos]
+        if fxs:
+            self.text("FX %s %d %d" % fxs[-1][1:], x0, 158, ACID, 2)
+        # pads: 6 banks x 4, lit while they sound, with the note they play
+        mx, my, cw, ch = x0 + 16, 190, 104, 40
+        for p in range(PADS):
+            self.text(PAD_ORDER[p], mx + p * cw + 4, my - 14, DIM, 2)
+        now = self.sdl.SDL_GetTicks()
+        for b in range(BANKS):
+            y = my + b * ch
+            self.text("%d" % (b + 1), mx - 16, y + 12, DIM, 2)
+            for p in range(PADS):
+                idx = b * PADS + p
+                x = mx + p * cw
+                hit = self.song_hits.get(idx)
+                lit = hit is not None and now - hit[0] < 180
+                used = idx in song.pads
+                self.fill(x, y, cw - 4, ch - 4, ACID if lit else ((40, 42, 38) if used else (24, 25, 22)))
+                nm = self.names[idx] if idx < len(self.names) else ""
+                self.text(nm[:12], x + 3, y + 5, BG if lit else (INK if used else DIM), 2)
+                if hit is not None and hit[1] is not None:
+                    self.text(self.note_name(hit[1]), x + 3, y + 21, BG if lit else ACID, 2)
+        if self.song_err:
+            self.text(self.song_err[:40], x0, H - 40, ALERT, 2)
+        self.flush_and_present()
+
     def draw_lib(self):
         self.chrome("^ V MOVE  > OPEN LOAD  < BACK  YXAB PAD  L2 R2 BANK")
         if not self.lib_folders:
@@ -2430,6 +2645,8 @@ class App:
             self.draw_fx()
         elif self.page == SEQ_PAGE:
             self.draw_seq()
+        elif self.page == SONG_PAGE:
+            self.draw_song()
         else:
             self.draw_lib()
 
@@ -2548,6 +2765,8 @@ class App:
                             self.set_metro(bpm=self.bpm + self.held_dir[0] * (5 if held > 1500 else 1))
                 if self.page == LIB_PAGE and self.sdl.SDL_GetTicks() - self.lib_glow_t0 < GLOW_MS + 40:
                     self.dirty = True
+                if self.song_play:
+                    self.song_poll()
                 if self.seq_on:
                     st = self.seq_step()
                     if st != self.seq_seen:

@@ -4,12 +4,15 @@ A sampler for ArkOS handhelds (R36S and its clones, RK3326). 24 pads in 6 banks,
 
 [Русская версия](README.md)
 
-![PADS page](docs/images/screen-pads.png)
+![Synthbox: boot poster, pads and the song page](docs/images/hero.gif)
+
+![What the 24 effects do to a sound wave](docs/images/effects.png)
 
 ## Features
 
 - **24 pads, 6 banks.** Y, X, A, B play the four pads of the selected bank; the D-pad moves a cursor over the grid.
-- **Eight pages:** PADS (grid), WAVE (waveform, trimming), LIST (all samples and status), REC (recorder and metronome), KEYS (piano), FX (effects), SEQ (sequencer), LIB (library).
+- **Nine pages:** PADS (grid), WAVE (waveform, trimming), LIST (all samples and status), REC (recorder and metronome), KEYS (piano), FX (effects), SEQ (sequencer), LIB (library), SONG (whole tracks the console plays and shows pad by pad; see docs/songs.md).
+- **Get it in one command:** `git clone https://github.com/youno11/synthbox.git ~/Projects/synthbox`
 - **500-sound library (LIB page):** 10 folders of 50: kicks, snares, claps, hats, perc, 808, bass, synth, keys, FX. All synthesized from code, no third-party samples. Scroll with the D-pad, each sound plays as you land on it, right puts it on a pad. A map of all 24 pads shows what is where.
 - **Step sequencer (SEQ page)** in the style of classic drum machines: 4 tracks, any pattern length from 1 to 64 steps, at the metronome tempo. It runs inside the audio engine, so timing is exact and it keeps playing while you switch pages.
 - **Master effects (FX page):** Lo-Fi, Vinyl, Cassette, Filter, tempo Delay, Reverb. One effect on the whole sound with two knobs; recordings capture the sound with the effect, as you hear it. 24 effects in all: also HP filter, isolator, EQ, resonator, chorus, flanger, phaser, auto-wah, tremolo, slicer, ring mod, crusher, overdrive, distortion, warm saturation, compressor, tape echo and pitch shift.

@@ -17,13 +17,13 @@
 #include <string.h>
 
 #define SLOTS 32               /* 24 pads, slot 24 is the library preview, the rest spare */
-#define VOICES 8
+#define VOICES 16
 #define SCOPE 512
 #define RATE 22050
 #define ONE_Q16 65536u
 
 typedef struct { const int16_t *data; int len; } Slot;
-typedef struct { int slot; uint64_t pos_q16; uint32_t step_q16; int active; unsigned age; } Voice;
+typedef struct { int slot; uint64_t pos_q16; uint32_t step_q16; int active; unsigned age; int gain; } Voice;
 
 static Slot slots[SLOTS];
 static Voice voices[VOICES];
@@ -43,7 +43,7 @@ static volatile int metro_beat = 0;   /* beats counted since switch-on */
 static int click_pos = -1, click_accent = 0;
 #define CLICK_LEN 660                 /* 30 ms */
 
-int sb_version(void) { return 8; }
+int sb_version(void) { return 9; }
 
 /* ---- master effect ------------------------------------------------------------------- */
 enum { FX_OFF, FX_LOFI, FX_VINYL, FX_CASSETTE, FX_FILTER, FX_DELAY, FX_REVERB,
@@ -410,10 +410,15 @@ static int pick_voice(int slot, int reuse_same_slot) {
     if (pick < 0)
         for (int v = 0; v < VOICES; v++)           /* free voice */
             if (!voices[v].active) { pick = v; break; }
-    if (pick < 0) {                                /* steal the oldest */
-        unsigned oldest = 0xFFFFFFFFu; pick = 0;
+    if (pick < 0) {                                /* steal the oldest short sound; long beds keep playing */
+        unsigned oldest = 0xFFFFFFFFu;
         for (int v = 0; v < VOICES; v++)
-            if (voices[v].age < oldest) { oldest = voices[v].age; pick = v; }
+            if (slots[voices[v].slot].len < RATE * 4 && voices[v].age < oldest) { oldest = voices[v].age; pick = v; }
+        if (pick < 0) {
+            oldest = 0xFFFFFFFFu; pick = 0;
+            for (int v = 0; v < VOICES; v++)
+                if (voices[v].age < oldest) { oldest = voices[v].age; pick = v; }
+        }
     }
     return pick;
 }
@@ -423,6 +428,7 @@ static void start_voice(int pick, int slot, uint32_t step) {
     voices[pick].pos_q16 = 0;
     voices[pick].step_q16 = step;
     voices[pick].age = ++age_counter;
+    voices[pick].gain = 256;
     voices[pick].active = 1;
 }
 
@@ -485,6 +491,88 @@ static void seq_tick(void) {
     seq_count++;
     for (int t = 0; t < SEQ_TRACKS; t++)
         if (seq_mask[t] & ((uint64_t)1 << step)) sb_trigger(seq_slot[t]);
+}
+
+/* ---- song player: a whole track as a list of timed hits -------------------------
+   The app turns a song file into events (step = 1/16 note, slot, speed, gain) sorted by
+   step, plus effect changes. Playing walks the list in time, sample-accurately. */
+#define SONG_MAX 16384
+#define SONG_FX_MAX 256
+typedef struct { uint32_t step; uint32_t step_q16; uint8_t slot; uint8_t gain; } SongEv;
+typedef struct { uint32_t step; int type, c1, c2; } SongFx;
+static SongEv song_ev[SONG_MAX];
+static SongFx song_fx[SONG_FX_MAX];
+static volatile int song_n = 0, song_fx_n = 0, song_on = 0, song_bpm = 120;
+static volatile int song_cur = -1;
+static uint32_t song_next = 0, song_end = 0;
+static int song_i = 0, song_fi = 0;
+static uint64_t song_acc_q16 = 0;
+
+void sb_song_clear(void) { song_on = 0; song_n = 0; song_fx_n = 0; song_cur = -1; }
+int sb_song_add(unsigned step, int slot, unsigned step_q16, int gain) {
+    if (song_n >= SONG_MAX || slot < 0 || slot >= SLOTS) return 0;
+    if (song_n && step < song_ev[song_n - 1].step) return 0;      /* must come in order */
+    song_ev[song_n].step = step;
+    song_ev[song_n].step_q16 = step_q16 ? step_q16 : ONE_Q16;
+    song_ev[song_n].slot = (uint8_t)slot;
+    song_ev[song_n].gain = (uint8_t)(gain < 0 ? 0 : (gain > 255 ? 255 : gain));
+    song_n++;
+    return 1;
+}
+int sb_song_fx(unsigned step, int type, int c1, int c2) {
+    if (song_fx_n >= SONG_FX_MAX) return 0;
+    song_fx[song_fx_n].step = step; song_fx[song_fx_n].type = type;
+    song_fx[song_fx_n].c1 = c1; song_fx[song_fx_n].c2 = c2;
+    song_fx_n++;
+    return 1;
+}
+void sb_song_play(int on, int bpm, unsigned from_step, unsigned end_step) {
+    if (bpm < 30) bpm = 30;
+    if (bpm > 300) bpm = 300;
+    song_bpm = bpm;
+    if (on) {
+        song_end = end_step;
+        song_next = from_step;
+        song_i = 0;
+        while (song_i < song_n && song_ev[song_i].step < from_step) song_i++;
+        song_fi = 0;
+        int last = -1;                                   /* the effect in force at from_step */
+        while (song_fi < song_fx_n && song_fx[song_fi].step <= from_step) last = song_fi++;
+        if (last >= 0) sb_fx(song_fx[last].type, song_fx[last].c1, song_fx[last].c2, song_bpm);
+        song_acc_q16 = ~(uint64_t)0 >> 1;                /* first step at once */
+        song_cur = -1;
+        song_on = 1;
+    } else {
+        song_on = 0;
+        song_cur = -1;
+    }
+}
+int sb_song_pos(void) { return song_on ? (song_cur < 0 ? (int)song_next : song_cur) : -1; }   /* before the first tick: where it starts */
+
+static void start_song_voice(const SongEv *e) {
+    if (!slots[e->slot].data || slots[e->slot].len <= 0) return;
+    int pick = pick_voice(e->slot, e->step_q16 == ONE_Q16);
+    start_voice(pick, e->slot, e->step_q16);
+    voices[pick].gain = e->gain + (e->gain >> 7);        /* 255 -> 256 */
+}
+
+static void song_tick(void) {
+    uint64_t period_q16 = ((uint64_t)RATE * 15u << 16) / (unsigned)song_bpm;
+    song_acc_q16 += 65536u;
+    if (song_acc_q16 < period_q16) return;
+    song_acc_q16 = song_acc_q16 >= 2 * period_q16 ? 0 : song_acc_q16 - period_q16;
+    uint32_t step = song_next++;
+    if (step >= song_end) { song_on = 0; song_cur = -1; return; }
+    song_cur = (int)step;
+    while (song_fi < song_fx_n && song_fx[song_fi].step <= step) {
+        sb_fx(song_fx[song_fi].type, song_fx[song_fi].c1, song_fx[song_fi].c2, song_bpm);
+        if (fx_type != fx_prev_type) { fx_reset(); fx_prev_type = fx_type; }
+        song_fi++;
+    }
+    while (song_i < song_n && song_ev[song_i].step <= step) {
+        if (song_ev[song_i].step == step) start_song_voice(&song_ev[song_i]);
+        song_i++;
+    }
 }
 
 void sb_set_volume(int q8) { volume_q8 = q8 < 0 ? 0 : (q8 > 256 ? 256 : q8); }
@@ -596,20 +684,23 @@ void sb_callback(void *userdata, uint8_t *stream, int len) {
     for (int i = 0; i < n; i++) {
         int32_t acc = 0;
         if (seq_on) seq_tick();
+        if (song_on) song_tick();
         for (int v = 0; v < VOICES; v++) {
             Voice *vo = &voices[v];
             if (!vo->active) continue;
             const Slot *s = &slots[vo->slot];
             int idx = (int)(vo->pos_q16 >> 16);
             if (!s->data || idx >= s->len) { vo->active = 0; continue; }
+            int smp;
             if (vo->step_q16 == ONE_Q16) {
-                acc += s->data[idx];
+                smp = s->data[idx];
             } else {
                 int frac = (int)(vo->pos_q16 & 0xFFFF);
                 int a = s->data[idx];
                 int b = idx + 1 < s->len ? s->data[idx + 1] : 0;
-                acc += a + (int)(((int64_t)(b - a) * frac) >> 16);
+                smp = a + (int)(((int64_t)(b - a) * frac) >> 16);
             }
+            acc += vo->gain == 256 ? smp : (smp * vo->gain) >> 8;
             vo->pos_q16 += vo->step_q16;
         }
         acc = (acc * vol) >> 8;

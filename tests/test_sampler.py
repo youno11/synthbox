@@ -6,6 +6,7 @@ Uses SDL's dummy video driver and the disk audio driver, so the audio the engine
 written to a file and compared with the source samples.
 """
 import array
+import glob
 import json
 import struct
 import os
@@ -801,7 +802,7 @@ class Sequencer(unittest.TestCase):
 class Library(unittest.TestCase):
     def test_library_has_500_sounds_in_10_folders(self):
         root = sb.LIBRARY_DIRS[0]
-        folders = sorted(os.listdir(root))
+        folders = sorted(d for d in os.listdir(root) if d[:2] in ("01", "02", "03", "04", "05", "06", "07", "08", "09", "10"))
         self.assertEqual(len(folders), 10)
         counts = [len([f for f in os.listdir(os.path.join(root, d)) if f.endswith(".wav")]) for d in folders]
         self.assertEqual(counts, [50] * 10)
@@ -909,6 +910,108 @@ class Library(unittest.TestCase):
             app.close()
         finally:
             sb.LIBRARY_DIRS = saved
+
+
+class Songs(unittest.TestCase):
+    SONG = {"name": "T", "bpm": 120,
+            "pads": {"1Y": "START/01_phonk_kick.wav", "3B": "09 KEYS/046 KEYS BELL A4.wav"},
+            "parts": {"beat": {"len": 16, "lanes": [{"pad": "1Y", "hits": "x...o..........."}]},
+                      "tune": {"lanes": [{"pad": "3B", "notes": "A4 . C5 .", "step": 2}]},
+                      "once": {"len": 4096, "lanes": [{"pad": "1Y", "hits": "x"}]}},
+            "sections": [{"name": "A", "bars": 2, "play": ["beat"], "fx": ["VINYL", 40, 50]},
+                         {"name": "B", "bars": 1, "play": ["tune", "once"]}]}
+
+    def test_parser_flattens_sections_into_timed_hits(self):
+        import synthbox_song as ss
+        song = ss.Song(self.SONG)
+        self.assertEqual(song.total, 48)
+        self.assertEqual([(n, a, b) for n, a, b, _ in song.sections], [("A", 0, 32), ("B", 32, 16)])
+        kicks = [(st, round(v, 2)) for st, slot, m, v in song.events if slot == 0]
+        self.assertEqual(kicks, [(0, 1.0), (4, 0.55), (16, 1.0), (20, 0.55), (32, 1.0)])
+        tune = [(st, m) for st, slot, m, v in song.events if slot == 11]
+        self.assertEqual(tune, [(32, 69), (36, 72), (40, 69), (44, 72)])
+        self.assertEqual(song.fx, [(0, "VINYL", 40, 50), (32, "OFF", 50, 50)])
+        self.assertEqual(ss.note_midi("C#4"), 61)
+        self.assertEqual(ss.note_midi("Eb5"), 75)
+        self.assertEqual(ss.pad_slot("6B"), 23)
+        with self.assertRaises(ValueError):
+            ss.pad_slot("7Y")
+        with self.assertRaises(ValueError):
+            ss.Song({"sections": [{"play": ["nope"]}]})
+
+    def test_engine_plays_events_on_the_exact_sixteenth(self):
+        import ctypes
+        lib = sb.load_engine()
+        if lib is None:
+            self.skipTest("C engine not built for this machine")
+        click = (ctypes.c_int16 * 200)(*([20000] * 200))
+        lib.sb_load(0, click, 200)
+        lib.sb_fx(0, 50, 50, 120)
+        lib.sb_song_clear()
+        for st in (0, 1, 5):
+            self.assertEqual(lib.sb_song_add(st, 0, 0, 255), 1)
+        self.assertEqual(lib.sb_song_add(2, 0, 0, 255), 0)     # out of order is refused
+        lib.sb_song_play(1, 120, 0, 8)
+        out = (ctypes.c_uint8 * (sb.RATE * 2 * 2))()
+        lib.sb_callback(None, out, len(out))
+        a = array.array("h", bytes(out))
+        starts = [k for k in range(len(a)) if a[k] != 0 and (k == 0 or a[k - 1] == 0)]
+        sixteenth = sb.RATE * 15 // 120                           # 2756 samples at 120 BPM
+        self.assertEqual(len(starts), 3)
+        for got, step_no in zip(starts, (0, 1, 5)):
+            self.assertLessEqual(abs(got - step_no * sb.RATE * 15 / 120), 2)
+        self.assertEqual(lib.sb_song_pos(), -1)                  # 8 steps are over: stopped
+        lib.sb_song_clear()
+
+    def test_song_page_loads_plays_lights_pads_and_stops(self):
+        card = h.fresh_card()
+        d = os.path.join(card, "songs")
+        os.makedirs(d)
+        with open(os.path.join(d, "01 TEST.json"), "w") as f:
+            json.dump(self.SONG, f)
+        old = sb.SONG_DIRS
+        sb.SONG_DIRS = [d]
+        try:
+            app = sb.App(h.sdl(), False)
+        finally:
+            sb.SONG_DIRS = old
+        app.page = sb.SONG_PAGE
+        app.move(1, 0)                                       # right: load and play
+        self.assertTrue(app.song_play)
+        self.assertEqual(app.names[11], "KEYS BELL A4")
+        self.assertIsNotNone(app.root_of(11))
+        t0 = time.time()
+        while time.time() - t0 < 2.0 and 11 not in app.song_hits:
+            app.pump_audio()
+            app.song_poll()
+            app.draw()
+            time.sleep(0.01)
+        self.assertIn(0, app.song_hits)                      # the kick lit up
+        app.move(1, 0)                                       # right while playing: next part
+        self.assertGreaterEqual(app.song_pos(), 31)
+        app.move(-1, 0)                                      # left: stop
+        self.assertFalse(app.song_play)
+        app.draw()
+        with open(os.path.join(card, "kit.json")) if os.path.exists(os.path.join(card, "kit.json")) else open(os.devnull) as f:
+            self.assertNotIn("BELL", f.read())               # a song never changes your saved kit
+        app.close()
+
+    def test_shipped_songs_parse_and_their_sounds_exist(self):
+        import synthbox_song as ss
+        root = os.path.join(h.ROOT, "card", "synthbox")
+        files = sorted(glob.glob(os.path.join(root, "songs", "*.json")))
+        self.assertEqual(len(files), 7)
+        fx_names = {n for n, _, _ in sb.FX_LIST}
+        for path in files:
+            song = ss.load_song(path)
+            self.assertGreater(song.seconds(), 80, path)
+            for rel in song.pads.values():
+                full = os.path.join(root, "samples", rel[6:]) if rel.startswith("START/") else os.path.join(root, "library", rel)
+                self.assertTrue(os.path.exists(full), rel)
+            for _, name, _, _ in song.fx:
+                self.assertIn(name, fx_names, path)
+            used = {slot for _, slot, _, _ in song.events}
+            self.assertTrue(used, path)
 
 
 class BootPoster(unittest.TestCase):

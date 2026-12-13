@@ -1,0 +1,168 @@
+{
+ "name": "DVOR",
+ "bpm": 82,
+ "pads": {
+  "1Y": "01 KICKS/015 KICK DEEP.wav",
+  "1A": "03 CLAPS/004 CLAP WIDE.wav",
+  "1B": "04 HATS/002 HAT TICK.wav",
+  "5A": "05 PERC/002 PERC RIM.wav",
+  "2X": "06 808/010 808 A1.wav",
+  "4Y": "09 KEYS/046 KEYS BELL A4.wav",
+  "4B": "09 KEYS/022 KEYS EPIANO A4.wav",
+  "6A": "11 CHILDHOOD/006 PLAYGROUND 1.wav",
+  "6B": "11 CHILDHOOD/008 CAT PURR 1.wav",
+  "6X": "11 CHILDHOOD/009 CAT PURR 2.wav"
+ },
+ "parts": {
+  "beat": {
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x.........x.....x...............",
+     "vol": 80
+    },
+    {
+     "pad": "1A",
+     "hits": "........x...............x.......",
+     "vol": 60
+    },
+    {
+     "pad": "1B",
+     "hits": "x...x...x...x...x...x...x..xx...",
+     "vol": 45
+    }
+   ]
+  },
+  "drift": {
+   "len": 24,
+   "lanes": [
+    {
+     "pad": "5A",
+     "hits": "x......x..........x.....",
+     "vol": 60
+    },
+    {
+     "pad": "2X",
+     "notes": "A1 . . . . . . . . . . . E1 . . . . . . . . . . .",
+     "vol": 80
+    }
+   ]
+  },
+  "keys": {
+   "lanes": [
+    {
+     "pad": "4B",
+     "notes": "A3 . . . . . . . F3 . . . . . . .  C4 . . . . . . . G3 . . . . . . .",
+     "step": 2,
+     "vol": 60
+    },
+    {
+     "pad": "4B",
+     "notes": "E4 . . . . . . . C4 . . . . . . .  G4 . . . . . . . D4 . . . . . . .",
+     "step": 2,
+     "vol": 45
+    }
+   ]
+  },
+  "bells": {
+   "lanes": [
+    {
+     "pad": "4Y",
+     "notes": ". . . . E5 . . . . . . . C5 . . .  . . . . G5 . . . . . A5 . . . . .",
+     "step": 4,
+     "vol": 40
+    }
+   ]
+  },
+  "yard": {
+   "len": 192,
+   "lanes": [
+    {
+     "pad": "6A",
+     "hits": "x",
+     "vol": 35
+    }
+   ]
+  },
+  "cat": {
+   "len": 160,
+   "lanes": [
+    {
+     "pad": "6B",
+     "hits": "x",
+     "vol": 55
+    }
+   ]
+  },
+  "cat2": {
+   "len": 160,
+   "lanes": [
+    {
+     "pad": "6X",
+     "hits": "x",
+     "vol": 55
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "YARD",
+   "bars": 8,
+   "play": [
+    "yard",
+    "keys"
+   ],
+   "fx": [
+    "CHORUS",
+    45,
+    50
+   ]
+  },
+  {
+   "name": "WALK",
+   "bars": 24,
+   "play": [
+    "beat",
+    "drift",
+    "keys",
+    "yard"
+   ],
+   "fx": [
+    "VINYL",
+    35,
+    45
+   ]
+  },
+  {
+   "name": "EVENING",
+   "bars": 16,
+   "play": [
+    "drift",
+    "bells",
+    "keys",
+    "cat"
+   ],
+   "fx": [
+    "REVERB",
+    60,
+    45
+   ]
+  },
+  {
+   "name": "HOME",
+   "bars": 12,
+   "play": [
+    "beat",
+    "keys",
+    "bells",
+    "cat2"
+   ],
+   "fx": [
+    "CASSETTE",
+    25,
+    35
+   ]
+  }
+ ]
+}

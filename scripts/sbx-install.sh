@@ -41,9 +41,20 @@ if [ -z "$NEW" ]; then
     say "В проекте не найден семплер: $HERE"
     exit 1
 fi
-LIB_NEW=$(find "$HERE/card/synthbox/library" -name '*.wav' 2>/dev/null | wc -l | tr -d ' ')
-LIB_OLD=$(find "$CARD/synthbox/library" -name '*.wav' 2>/dev/null | wc -l | tr -d ' ')
-if [ "$NEW" = "$OLD" ] && [ "$LIB_NEW" -le "$LIB_OLD" ]; then
+# sound folders the card lacks, or holds fewer files of
+LIB_TODO=""
+for d in "$HERE"/card/synthbox/library/*/; do
+    [ -d "$d" ] || continue
+    n=$(basename "$d")
+    a=$(find "$d" -name '*.wav' 2>/dev/null | wc -l | tr -d ' ')
+    b=$(find "$CARD/synthbox/library/$n" -name '*.wav' 2>/dev/null | wc -l | tr -d ' ')
+    [ "$a" -gt "$b" ] && LIB_TODO="$LIB_TODO|$n"
+done
+SONGS_DIFF=0
+if [ -d "$HERE/card/synthbox/songs" ]; then
+    diff -rq "$HERE/card/synthbox/songs" "$CARD/synthbox/songs" >/dev/null 2>&1 || SONGS_DIFF=1
+fi
+if [ "$NEW" = "$OLD" ] && [ -z "$LIB_TODO" ] && [ "$SONGS_DIFF" = 0 ]; then
     [ "$AUTO" = 1 ] && exit 0
     say "На карте уже стоит $NEW, ставить нечего."
     exit 0
@@ -57,9 +68,19 @@ cp -R "$HERE/card/synthbox/splash/." "$CARD/synthbox/splash/" 2>/dev/null
 for f in "$HERE"/card/tools/*.sh; do
     [ -f "$f" ] && cp "$f" "$CARD/tools/" 2>/dev/null
 done
-if [ "$LIB_NEW" -gt "$LIB_OLD" ]; then
-    say "Копирую библиотеку звуков ($LIB_NEW файлов), около минуты"
-    cp -R "$HERE/card/synthbox/library" "$CARD/synthbox/" || { notify "Ошибка при копировании библиотеки"; exit 1; }
+if [ -n "$LIB_TODO" ]; then
+    mkdir -p "$CARD/synthbox/library"
+    IFS='|'
+    for n in $LIB_TODO; do
+        [ -n "$n" ] || continue
+        say "Копирую звуки: $n"
+        cp -R "$HERE/card/synthbox/library/$n" "$CARD/synthbox/library/" || { notify "Ошибка при копировании звуков $n"; exit 1; }
+    done
+    unset IFS
+fi
+if [ -d "$HERE/card/synthbox/songs" ]; then
+    mkdir -p "$CARD/synthbox/songs"
+    cp -R "$HERE/card/synthbox/songs/." "$CARD/synthbox/songs/"
 fi
 rm -rf "$CARD/synthbox/app/__pycache__" 2>/dev/null
 command -v dot_clean >/dev/null 2>&1 && dot_clean -m "$CARD" >/dev/null 2>&1

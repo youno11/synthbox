@@ -1,0 +1,172 @@
+{
+ "name": "SAVE POINT",
+ "bpm": 100,
+ "pads": {
+  "1Y": "01 KICKS/015 KICK DEEP.wav",
+  "1A": "03 CLAPS/004 CLAP WIDE.wav",
+  "1B": "04 HATS/002 HAT TICK.wav",
+  "4Y": "09 KEYS/046 KEYS BELL A4.wav",
+  "6X": "11 CHILDHOOD/002 DREAMS C 100 LOOP 1.wav",
+  "6Y": "11 CHILDHOOD/003 DREAMS C 100 LOOP 2.wav",
+  "5X": "11 CHILDHOOD/004 DREAMS C 100 LOOP 3.wav",
+  "5Y": "11 CHILDHOOD/005 DREAMS C 100 LOOP 4.wav",
+  "6A": "11 CHILDHOOD/006 PLAYGROUND 1.wav",
+  "6B": "11 CHILDHOOD/008 CAT PURR 1.wav"
+ },
+ "parts": {
+  "beat": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x.......x.x.....",
+     "vol": 75
+    },
+    {
+     "pad": "1A",
+     "hits": "....x.......x...",
+     "vol": 60
+    },
+    {
+     "pad": "1B",
+     "hits": "x.x.x.x.x.x.x.x.",
+     "vol": 45
+    }
+   ]
+  },
+  "dreams": {
+   "len": 256,
+   "lanes": [
+    {
+     "pad": "6X",
+     "hits": "x...",
+     "step": 64,
+     "vol": 85
+    },
+    {
+     "pad": "6Y",
+     "hits": ".x..",
+     "step": 64,
+     "vol": 85
+    },
+    {
+     "pad": "5X",
+     "hits": "..x.",
+     "step": 64,
+     "vol": 90
+    },
+    {
+     "pad": "5Y",
+     "hits": "...x",
+     "step": 64,
+     "vol": 90
+    }
+   ]
+  },
+  "bells": {
+   "lanes": [
+    {
+     "pad": "4Y",
+     "notes": "A4 . . . F4 . . . C5 . . . G4 . . .",
+     "step": 4,
+     "vol": 60
+    },
+    {
+     "pad": "4Y",
+     "notes": "E5 . . . C5 . . . G4 . . . D5 . . .",
+     "step": 4,
+     "vol": 45
+    }
+   ]
+  },
+  "yard": {
+   "len": 160,
+   "lanes": [
+    {
+     "pad": "6A",
+     "hits": "x",
+     "vol": 55
+    }
+   ]
+  },
+  "cat": {
+   "len": 160,
+   "lanes": [
+    {
+     "pad": "6B",
+     "hits": "x",
+     "vol": 70
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "INTRO",
+   "bars": 4,
+   "play": [
+    "bells",
+    "yard"
+   ],
+   "fx": [
+    "CHORUS",
+    50,
+    50
+   ]
+  },
+  {
+   "name": "DREAMS",
+   "bars": 16,
+   "play": [
+    "dreams",
+    "beat"
+   ],
+   "fx": [
+    "VINYL",
+    40,
+    50
+   ]
+  },
+  {
+   "name": "REST",
+   "bars": 8,
+   "play": [
+    "bells",
+    "cat",
+    "beat"
+   ],
+   "fx": [
+    "CHORUS",
+    50,
+    50
+   ]
+  },
+  {
+   "name": "DREAMS 2",
+   "bars": 16,
+   "play": [
+    "dreams",
+    "beat",
+    "yard"
+   ],
+   "fx": [
+    "VINYL",
+    45,
+    55
+   ]
+  },
+  {
+   "name": "OUT",
+   "bars": 4,
+   "play": [
+    "bells",
+    "cat"
+   ],
+   "fx": [
+    "REVERB",
+    65,
+    45
+   ]
+  }
+ ]
+}

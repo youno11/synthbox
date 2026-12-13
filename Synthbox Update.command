@@ -6,32 +6,45 @@ HERE="$(pwd)"
 echo "Synthbox: обновление"
 echo
 version_of() { grep -m1 '^VERSION = ' "$1" 2>/dev/null | sed 's/VERSION = "\(.*\)"/\1/'; }
+SRC=""
+# started from a freshly downloaded folder (not the project): that folder is the update
+if ! git -C "$HERE" rev-parse --git-dir >/dev/null 2>&1 && [ -d "$HOME/Projects/synthbox/.git" ]; then
+    SRC="$HERE"
+    HERE="$HOME/Projects/synthbox"
+fi
+cd "$HERE" || exit 1
 CUR="$(version_of card/synthbox/app/synthbox_sampler.py)"
 echo "Сейчас в проекте: $CUR"
 
-ZIP="$(ls -t "$HOME"/Downloads/synthbox-*-files*.zip "$HOME"/Desktop/synthbox-*-files*.zip 2>/dev/null | head -1)"
-if [ -n "$ZIP" ]; then
-    TMP="$(mktemp -d)"
-    unzip -oq "$ZIP" -d "$TMP"
-    SRC="$(find "$TMP" -maxdepth 1 -type d -name 'synthbox-*' | head -1)"
-    NEW="$(version_of "$SRC/card/synthbox/app/synthbox_sampler.py")"
-    if [ -n "$NEW" ] && [ "$NEW" != "$CUR" ]; then
-        echo "Нашёл $NEW в $(basename "$ZIP"), переношу в проект"
-        cp -R "$SRC/." "$HERE/"
-        CUR="$NEW"
-        if git rev-parse --git-dir >/dev/null 2>&1; then
-            git add -A
-            git commit -q -m "Synthbox $NEW" && echo "Версия сохранена"
-            git tag -a "v$NEW" -m "Synthbox $NEW" 2>/dev/null
-            if git push -q --follow-tags; then echo "Отправлено на GitHub"; else echo "Не получилось отправить на GitHub, пришли это окно Claude"; fi
-        fi
-    else
-        echo "Новых архивов нет (последний: $(basename "$ZIP"), $NEW)"
+TMP="$(mktemp -d)"
+if [ -z "$SRC" ]; then
+    # the newest download: a zip, or the folder Safari already unpacked
+    ZIP="$(ls -t "$HOME"/Downloads/synthbox-*-files*.zip "$HOME"/Desktop/synthbox-*-files*.zip 2>/dev/null | head -1)"
+    DIR="$(ls -td "$HOME"/Downloads/synthbox-[0-9]*/ "$HOME"/Desktop/synthbox-[0-9]*/ 2>/dev/null | head -1)"
+    if [ -n "$ZIP" ] && { [ -z "$DIR" ] || [ "$ZIP" -nt "$DIR" ]; }; then
+        unzip -oq "$ZIP" -d "$TMP"
+        SRC="$(find "$TMP" -maxdepth 1 -type d -name 'synthbox-*' | head -1)"
+    elif [ -n "$DIR" ]; then
+        SRC="${DIR%/}"
     fi
-    rm -rf "$TMP"
-else
-    echo "Архивов synthbox-*-files.zip в Загрузках и на Рабочем столе нет"
 fi
+NEW="$(version_of "$SRC/card/synthbox/app/synthbox_sampler.py")"
+if [ -n "$NEW" ] && [ "$NEW" != "$CUR" ]; then
+    echo "Нашёл $NEW, переношу в проект"
+    cp -R "$SRC/." "$HERE/"
+    CUR="$NEW"
+    if git rev-parse --git-dir >/dev/null 2>&1; then
+        git add -A
+        git commit -q -m "Synthbox $NEW" && echo "Версия сохранена"
+        git tag -a "v$NEW" -m "Synthbox $NEW" 2>/dev/null
+        if git push -q --follow-tags; then echo "Отправлено на GitHub"; else echo "Не получилось отправить на GitHub, пришли это окно Claude"; fi
+    fi
+elif [ -n "$NEW" ]; then
+    echo "Версия $NEW уже в проекте"
+else
+    echo "Новых обновлений в Загрузках и на Рабочем столе нет"
+fi
+rm -rf "$TMP"
 echo
 bash "$HERE/scripts/sbx-install.sh"
 echo

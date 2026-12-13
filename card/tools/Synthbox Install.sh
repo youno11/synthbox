@@ -27,7 +27,7 @@ sudo cp -r "$SRC/theme/synthbox/." "$THEMES/synthbox/"
 
 say "Installing sampler..."
 mkdir -p "$APP" "$SRC/samples"
-cp "$SRC/app/synthbox_sampler.py" "$APP/"
+cp "$SRC/app/synthbox_sampler.py" "$SRC/app/synthbox_song.py" "$APP/"
 cp "$SRC"/app/libsynthbox_*.so "$APP/" 2>/dev/null
 [ -f "$APP/buttons.json" ] || cp "$SRC/app/buttons.json" "$APP/"
 if [ -f /etc/systemd/system/emulationstation.service.d/synthbox.conf ]; then
