@@ -695,6 +695,69 @@ class Sequencer(unittest.TestCase):
         app.close()
 
 
+class Library(unittest.TestCase):
+    def test_library_has_500_sounds_in_10_folders(self):
+        root = sb.LIBRARY_DIRS[0]
+        folders = sorted(os.listdir(root))
+        self.assertEqual(len(folders), 10)
+        counts = [len([f for f in os.listdir(os.path.join(root, d)) if f.endswith(".wav")]) for d in folders]
+        self.assertEqual(counts, [50] * 10)
+        self.assertEqual(sb.clean_name("002 808 CS1.wav"), "808 C#1")
+
+    def test_browse_preview_assign_and_kit_survives_restart(self):
+        card = h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = sb.LIB_PAGE
+        vol = app.volume
+        app.on_button(app.cfg["r2"])                       # target pad S02
+        self.assertEqual((app.selected, app.volume), (1, vol))
+        for _ in range(5):
+            app.move(0, 1)                                 # down to 06 808
+        self.assertEqual(app.lib_folders[app.lib_fi], "06 808")
+        app.move(0, -11)                                   # wraps around the folder list
+        self.assertEqual(app.lib_fi, 4)
+        app.lib_fi = 5
+        app.on_button(app.cfg["pads"]["A"])                # A opens the folder and plays the first sound
+        self.assertEqual(app.lib_level, 1)
+        self.assertGreater(app.engine.sb_active(), 0, "preview should sound")
+        app.move(0, 1)
+        app.on_button(app.cfg["pads"]["A"])                # A loads 002 808 C#1 onto S02
+        self.assertEqual(app.names[1], "808 C#1")
+        self.assertEqual(app.files[1], "lib/06 808/002 808 CS1.wav")
+        app.on_button(app.cfg["pads"]["B"])                # B goes back to the folders
+        self.assertEqual(app.lib_level, 0)
+        app.close()
+        with open(os.path.join(card, "kit.json")) as f:
+            self.assertEqual(json.load(f), {"1": "06 808/002 808 CS1.wav"})
+        app2 = sb.App(h.sdl(), False)
+        self.assertEqual(app2.names[1], "808 C#1")
+        with open(os.path.join(sb.LIBRARY_DIRS[0], "06 808", "002 808 CS1.wav"), "rb") as f:
+            self.assertIn(app2.sounds[1][:200], f.read())
+        app2.close()
+
+    def test_python_mixer_previews_too(self):
+        h.fresh_card(engine="python")
+        app = sb.App(h.sdl(), False)
+        app.page = sb.LIB_PAGE
+        app.on_button(app.cfg["pads"]["A"])
+        self.assertEqual(len(app.voices), 1)
+        app.close()
+
+    def test_no_library_shows_a_note(self):
+        h.fresh_card()
+        saved = sb.LIBRARY_DIRS
+        sb.LIBRARY_DIRS = ["/nonexistent/library"]
+        try:
+            app = sb.App(h.sdl(), False)
+            app.page = sb.LIB_PAGE
+            app.move(0, 1)
+            app.on_button(app.cfg["pads"]["A"])
+            app.draw()
+            app.close()
+        finally:
+            sb.LIBRARY_DIRS = saved
+
+
 class MenuEntry(unittest.TestCase):
     CFG = """<?xml version="1.0"?>
 <systemList>

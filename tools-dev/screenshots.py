@@ -51,7 +51,13 @@ script = {
                     setattr(a, "seq_masks", [0b0001000100010001, 0b0100010001000100, 0b0000100000001000, 0b1010101010101010]),
                     setattr(a, "seq_cursor", 6), page(6)(a), a.seq_play(True)),
     205: snap("screen-seq"),
-    206: lambda a: (a.seq_play(False), h.button(9)),
+    206: lambda a: (a.seq_play(False), setattr(a, "selected", 4), page(7)(a)),
+    208: lambda a: a.lib_move(1), 210: lambda a: a.lib_move(1), 212: lambda a: a.lib_move(1),
+    214: lambda a: a.lib_move(1), 216: lambda a: a.lib_move(1),
+    240: snap("screen-lib-folders"),
+    242: lambda a: a.lib_open(1), 244: lambda a: a.lib_move(1), 246: lambda a: a.lib_move(1),
+    248: lambda a: a.lib_move(1), 280: snap("screen-lib"),
+    282: lambda a: h.button(9),
 }
 h.run_script(app, script, 400)
 for name, im in shots.items():

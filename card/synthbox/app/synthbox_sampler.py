@@ -18,6 +18,7 @@ import os
 import threading
 import time
 import platform
+import re
 import traceback
 import struct
 import sys
@@ -41,9 +42,12 @@ ACID = (198, 255, 0)
 DIM = (96, 100, 90)
 GRID = (40, 43, 37)
 ALERT = (255, 72, 48)
-VERSION = "1.4.0"
-PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ"]
-KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE, SEQ_PAGE = 4, 3, 1, 5, 6
+VERSION = "1.5.0"
+PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB"]
+KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE, SEQ_PAGE, LIB_PAGE = 4, 3, 1, 5, 6, 7
+PREVIEW_SLOT = 24
+LIB_ROWS = 14
+GLOW_MS = 220
 SEQ_STEPS = 16
 # master effects, in the engine's order: name, knob 1, knob 2 (SP-404 style bus effect)
 FX_LIST = [
@@ -111,7 +115,7 @@ HAT_UP, HAT_RIGHT, HAT_DOWN, HAT_LEFT = 0x01, 0x02, 0x04, 0x08
 K_DOWN, K_UP = 0x40000051, 0x40000052
 
 FONT = {
-    "*": "#.#.#.#.#......",
+    "*": "#.#.#.#.#......", "#": "#.#####.#####.#",
     "<": "..#.#.#...#...#", ">": "#...#...#.#.#..", "^": ".#.#.#.........", "+": "....#.###.#....",
     'A': ".#.#.#####.##.#", 'B': "##.#.###.#.###.", 'C': ".###..#..#...##",
     'D': "##.#.##.##.###.", 'E': "####..##.#..###", 'F': "####..##.#..#..",
@@ -253,7 +257,7 @@ def load_engine():
     if lib is None:
         return None
     try:
-        if lib.sb_version() != 5:
+        if lib.sb_version() != 6:
             return None
     except AttributeError:
         return None
@@ -365,6 +369,8 @@ def read_wav(path):
 
 LOADED_FILES = []
 SAMPLE_DIRS = [os.path.expanduser("~/synthbox/samples"), "/roms/synthbox/samples"]
+LIBRARY_DIRS = ["/roms/synthbox/library", os.path.expanduser("~/synthbox/library")]
+KIT_FILES = ["/roms/synthbox/kit.json"]
 TRIM_FILES = ["/roms/synthbox/trims.json"]
 MIN_TRIM = RATE // 20          # shortest allowed sample: 50 ms
 FADE = 64                      # samples of fade at trimmed edges, avoids clicks
@@ -396,6 +402,7 @@ def clean_name(fname):
     head = base.split(" ", 1)
     if len(head) == 2 and head[0].isdigit():
         base = head[1]
+    base = re.sub(r"\b([A-G])S(\d)\b", r"\1#\2", base)
     return "".join(c if c in FONT else " " for c in base).strip() or "SAMPLE"
 
 
@@ -422,6 +429,8 @@ class App:
                 snd.byteswap()
             self.sounds.append(snd.tobytes())
         self.files = list(LOADED_FILES) + [None] * (BANKS * PADS - len(LOADED_FILES))
+        if not learn:
+            self.load_kit()
         self.trims = {}
         self.load_trims()
         self.play = [self.build_play(k) for k in range(len(self.sounds))]
@@ -445,6 +454,17 @@ class App:
         self.state_changed = 0
         self.fx = 0
         self.fx_knobs = {k: list(v) for k, v in FX_DEFAULTS.items()}
+        self.lib_root = next((d for d in LIBRARY_DIRS if os.path.isdir(d)), None)
+        self.lib_folders = sorted(f for f in os.listdir(self.lib_root)
+                                  if os.path.isdir(os.path.join(self.lib_root, f))) if self.lib_root else []
+        self.lib_cache = {}
+        self.lib_level = 0          # 0 folders, 1 sounds
+        self.lib_fi = 0
+        self.lib_si = 0
+        self.lib_glow_t0 = 0
+        self.lib_wave = None        # (path, bytes) of the highlighted sound
+        self.lib_note = ""
+        self.preview_buf = None
         self.seq_on = False
         self.seq_bank = 0
         self.seq_masks = [0] * PADS
@@ -582,6 +602,22 @@ class App:
 
     # audio
     def trigger(self, pad):
+        if self.page == LIB_PAGE and not self.learn:
+            name = PAD_ORDER[pad]
+            if name == "A":
+                if self.lib_level == 0:
+                    self.lib_open(1)
+                else:
+                    self.lib_assign()
+                return
+            if name == "B":
+                self.lib_open(0)
+                return
+            if name == "X":
+                self.lib_preview()
+                return
+            pad = self.selected % PADS               # Y: hear what the target pad holds now
+            self.bank = self.selected // PADS
         if self.page == SEQ_PAGE and not self.learn:
             self.seq_toggle(pad)
             return
@@ -746,6 +782,131 @@ class App:
             self.apply_seq()
         self.dirty = True
 
+    # sound library
+    def kit_path(self):
+        return KIT_FILES[0]
+
+    def load_kit(self):
+        try:
+            with open(self.kit_path()) as f:
+                kit = json.load(f)
+        except (OSError, ValueError):
+            return
+        root = next((d for d in LIBRARY_DIRS if os.path.isdir(d)), None)
+        for key, rel in dict(kit).items():
+            try:
+                idx = int(key)
+                data = read_wav(os.path.join(root, rel)) if root else None
+            except (OSError, ValueError, TypeError, wave.Error, EOFError):
+                continue
+            if data is None or not 0 <= idx < len(self.sounds):
+                continue
+            if sys.byteorder == "big":
+                data.byteswap()
+            self.sounds[idx] = data.tobytes()
+            self.names[idx] = clean_name(os.path.basename(rel))
+            self.files[idx] = "lib/" + rel
+
+    def lib_sounds(self, fi):
+        if not self.lib_folders:
+            return []
+        folder = self.lib_folders[fi]
+        if folder not in self.lib_cache:
+            try:
+                names = sorted(f for f in os.listdir(os.path.join(self.lib_root, folder)) if f.lower().endswith(".wav"))
+            except OSError:
+                names = []
+            self.lib_cache[folder] = names
+        return self.lib_cache[folder]
+
+    def lib_rel(self):
+        names = self.lib_sounds(self.lib_fi)
+        if not names:
+            return None
+        return os.path.join(self.lib_folders[self.lib_fi], names[self.lib_si % len(names)])
+
+    def lib_read(self, rel):
+        if self.lib_wave and self.lib_wave[0] == rel:
+            return self.lib_wave[1]
+        try:
+            data = read_wav(os.path.join(self.lib_root, rel))
+        except (OSError, wave.Error, EOFError):
+            data = None
+        if data is not None and sys.byteorder == "big":
+            data.byteswap()
+        raw = data.tobytes() if data is not None else None
+        self.lib_wave = (rel, raw)
+        return raw
+
+    def lib_preview(self):
+        rel = self.lib_rel()
+        data = self.lib_read(rel) if rel else None
+        if not data or not self.dev:
+            return
+        if self.engine is not None:
+            buf = (ctypes.c_int16 * (len(data) // 2)).from_buffer_copy(data)
+            self.sdl.SDL_LockAudioDevice(self.dev)
+            self.engine.sb_load(PREVIEW_SLOT, buf, len(buf))
+            self.preview_buf = buf
+            self.engine.sb_trigger(PREVIEW_SLOT)
+            self.sdl.SDL_UnlockAudioDevice(self.dev)
+        else:
+            self.voices.append([data, 0])
+            if len(self.voices) > MAX_VOICES:
+                self.voices.pop(0)
+
+    def lib_move(self, dy):
+        if self.lib_level == 0:
+            if self.lib_folders:
+                self.lib_fi = (self.lib_fi + dy) % len(self.lib_folders)
+                self.lib_si = 0
+        else:
+            n = len(self.lib_sounds(self.lib_fi))
+            if n:
+                self.lib_si = (self.lib_si + dy) % n
+                self.lib_preview()
+        self.lib_glow_t0 = self.sdl.SDL_GetTicks()
+        self.dirty = True
+
+    def lib_open(self, level):
+        if level == 1 and not self.lib_sounds(self.lib_fi):
+            return
+        self.lib_level = level
+        self.lib_glow_t0 = self.sdl.SDL_GetTicks()
+        if level == 1:
+            self.lib_preview()
+        self.dirty = True
+
+    def lib_assign(self):
+        """A on a sound: put it on the target pad (the pad picked on PADS, or with L2/R2 here)"""
+        rel = self.lib_rel()
+        data = self.lib_read(rel) if rel else None
+        if not data:
+            return
+        idx = self.selected
+        self.sounds[idx] = data
+        self.names[idx] = clean_name(os.path.basename(rel))
+        self.files[idx] = "lib/" + rel
+        self.trims.pop(idx, None)
+        self.root_cache.pop(idx, None)
+        self.play[idx] = self.build_play(idx)
+        self.engine_load(idx)
+        try:
+            with open(self.kit_path()) as f:
+                kit = json.load(f)
+        except (OSError, ValueError):
+            kit = {}
+        kit[str(idx)] = rel
+        try:
+            with open(self.kit_path() + ".part", "w") as f:
+                json.dump(kit, f, indent=1)
+            os.replace(self.kit_path() + ".part", self.kit_path())
+        except OSError as e:
+            step("kit not saved: %s" % e)
+        self.lib_note = "LOADED TO S%02d" % (idx + 1)
+        self.flash[idx] = 6
+        self.dirty = True
+
     # step sequencer
     def apply_seq(self):
         if self.engine is None:
@@ -841,6 +1002,16 @@ class App:
         return self.metro_beat_seen
 
     def move(self, dx, dy):
+        if self.page == LIB_PAGE and not self.learn:
+            if dy:
+                self.lib_move(dy)
+                now = self.sdl.SDL_GetTicks()
+                self.held_dir, self.held_t0, self.held_last = (0, dy), now, now
+            elif dx > 0:
+                self.lib_open(1)
+            elif dx < 0:
+                self.lib_open(0)
+            return
         if self.page == SEQ_PAGE and not self.learn:
             if dx:
                 self.seq_cursor = (self.seq_cursor + dx) % SEQ_STEPS
@@ -1258,6 +1429,16 @@ class App:
             self.page = (self.page - 1) % len(PAGES)
         elif b == cfg.get("r1"):
             self.page = (self.page + 1) % len(PAGES)
+        elif b == cfg.get("l2") and self.page == LIB_PAGE:
+            self.selected = (self.selected - 1) % (BANKS * PADS)
+            self.bank, self.row = divmod(self.selected, PADS)
+            self.lib_note = ""
+            self.dirty = True
+        elif b == cfg.get("r2") and self.page == LIB_PAGE:
+            self.selected = (self.selected + 1) % (BANKS * PADS)
+            self.bank, self.row = divmod(self.selected, PADS)
+            self.lib_note = ""
+            self.dirty = True
         elif b == cfg.get("l2") and self.page == SEQ_PAGE:
             self.seq_bank = (self.seq_bank - 1) % BANKS
             self.seq_changed()
@@ -1481,13 +1662,13 @@ class App:
             self.text("SYNTHBOX/MK-I", 16, 10, INK, 2)
         tx = 134
         for k, name in enumerate(PAGES):
-            label = "%d %s" % (k + 1, name)
+            label = "%d %s" % (k + 1, name) if k == self.page else "%d" % (k + 1)
             if k == self.page:
                 self.fill(tx - 6, 5, self.text_w(label, 2) + 12, 20, ACID)
                 self.text(label, tx, 10, BG, 2)
             else:
                 self.text(label, tx, 10, DIM, 2)
-            tx += self.text_w(label, 2) + 12
+            tx += self.text_w(label, 2) + 14
         if self.metro_on:
             lit = self.sdl.SDL_GetTicks() - self.beat_t < 120
             self.fill(530, 9, 12, 12, (ALERT if self.beat_accent else ACID) if lit else GRID)
@@ -1661,6 +1842,85 @@ class App:
             self.fill(x0, sy + sh // 2, W - 16 - x0, 1, DIM)
         pads = "PADS YXAB PLAY BANK %d" % (self.bank + 1)
         self.text(pads, x0, sy + sh + 14, DIM, 2)
+        self.flush_and_present()
+
+    def glow_text(self, s, x, y, scale, k):
+        """text that lights up: grey at k=0, glowing acid green at k=1"""
+        def mix(a, b):
+            return tuple(int(a[i] + (b[i] - a[i]) * k) for i in range(3))
+        if k > 0:
+            halo = mix(BG, (46, 72, 0))
+            for ox, oy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, -1), (1, 1), (-1, 1), (1, -1)):
+                self.text(s, x + ox, y + oy, halo, scale)
+        self.text(s, x, y, mix(DIM, ACID), scale)
+
+    def draw_lib(self):
+        self.chrome("^ V MOVE  A OPEN LOAD  B BACK  X HEAR  L2 R2 PAD")
+        if not self.lib_root:
+            self.text("NO LIBRARY FOUND", 16, 60, ALERT, 3)
+            self.text("COPY THE LIBRARY FOLDER TO SYNTHBOX/LIBRARY", 16, 96, DIM, 2)
+            self.flush_and_present()
+            return
+        k = min(1.0, (self.sdl.SDL_GetTicks() - self.lib_glow_t0) / float(GLOW_MS))
+        total = sum(len(self.lib_sounds(i)) for i in range(len(self.lib_folders)))
+        self.text("LIBRARY", 16, 44, INK, 3)
+        self.text("%d SOUNDS" % total, 140, 50, DIM, 2)
+        target = "TO S%02d B%d %s" % (self.selected + 1, self.selected // PADS + 1, PAD_ORDER[self.selected % PADS])
+        self.text(target, W - 16 - self.text_w(target, 2), 50, ACID, 2)
+        y0, rh = 78, 22
+        # folders
+        for i, folder in enumerate(self.lib_folders[:LIB_ROWS]):
+            y = y0 + i * rh
+            label = folder[:13]
+            if i == self.lib_fi:
+                if self.lib_level == 0:
+                    self.glow_text(label, 24, y, 2, k)
+                    self.text(">", 12, y, ACID, 2)
+                else:
+                    self.text(label, 24, y, INK, 2)
+            else:
+                self.text(label, 24, y, (70, 74, 66) if self.lib_level else DIM, 2)
+        self.fill(152, y0 - 6, 1, LIB_ROWS * rh, GRID)
+        # sounds of the highlighted folder
+        names = self.lib_sounds(self.lib_fi)
+        top = max(0, min(self.lib_si - LIB_ROWS // 2, len(names) - LIB_ROWS))
+        for j, fname in enumerate(names[top:top + LIB_ROWS]):
+            i = top + j
+            y = y0 + j * rh
+            label = "%03d %s" % (i + 1, clean_name(fname))[:30]
+            if self.lib_level == 1 and i == self.lib_si:
+                self.glow_text(label, 172, y, 2, k)
+                self.text(">", 160, y, ACID, 2)
+            else:
+                self.text(label, 172, y, DIM if self.lib_level == 1 else (70, 74, 66), 2)
+        if len(names) > LIB_ROWS:                      # scroll bar
+            bar_h = LIB_ROWS * rh
+            self.fill(W - 20, y0 - 4, 3, bar_h, GRID)
+            pos = int(bar_h * top / len(names))
+            self.fill(W - 20, y0 - 4 + pos, 3, max(8, bar_h * LIB_ROWS // len(names)), DIM)
+        # waveform of the highlighted sound
+        wy, wh = 394, 44
+        self.fill(16, wy - 6, W - 32, 1, GRID)
+        rel = self.lib_rel() if self.lib_level == 1 else None
+        data = self.lib_read(rel) if rel else None
+        if data:
+            samples = array.array("h")
+            samples.frombytes(data)
+            n = len(samples)
+            cols = (W - 32) // 2
+            rects = []
+            for c in range(cols):
+                seg = samples[c * n // cols:(c + 1) * n // cols] or samples[-1:]
+                pk = max(max(seg), -min(seg))
+                hgt = max(1, pk * (wh // 2) // 32768)
+                rects.append((16 + c * 2, wy + wh // 2 - hgt, 1, 2 * hgt))
+            col = ACID if k >= 1 else DIM
+            for r in rects:
+                self.fill(r[0], r[1], r[2], r[3], col)
+            info = "%.2f S" % (n / float(RATE))
+            self.text(info, W - 16 - self.text_w(info, 2), wy - 22, DIM, 2)
+        if self.lib_note:
+            self.text(self.lib_note, 16, wy - 22, ACID, 2)
         self.flush_and_present()
 
     def draw_seq(self):
@@ -1926,8 +2186,10 @@ class App:
             self.draw_keys()
         elif self.page == FX_PAGE:
             self.draw_fx()
-        else:
+        elif self.page == SEQ_PAGE:
             self.draw_seq()
+        else:
+            self.draw_lib()
 
     def run(self, max_frames=0, on_frame=None):
         n = 0
@@ -1942,12 +2204,15 @@ class App:
                 if playing != self.was_playing:
                     self.was_playing = playing
                     self.dirty = True
-                if self.held_dir and self.page in (WAVE_PAGE, REC_PAGE, FX_PAGE, SEQ_PAGE) and not self.learn:
+                if self.held_dir and self.page in (WAVE_PAGE, REC_PAGE, FX_PAGE, SEQ_PAGE, LIB_PAGE) and not self.learn:
                     held = now - self.held_t0
                     if held > 300 and now - self.held_last >= (50 if self.page == WAVE_PAGE else 90):
                         self.held_last = now
                         if self.page == WAVE_PAGE:
                             self.nudge_trim(self.held_dir[0], self.held_dir[1], fast=held > 1200)
+                        elif self.page == LIB_PAGE:
+                            if self.held_dir[1]:
+                                self.lib_move(self.held_dir[1])
                         elif self.page == SEQ_PAGE:
                             if self.held_dir[0]:
                                 self.seq_cursor = (self.seq_cursor + self.held_dir[0]) % SEQ_STEPS
@@ -1957,6 +2222,8 @@ class App:
                                 self.set_fx(d1=self.held_dir[0] * (4 if held > 1200 else 1))
                         elif self.held_dir[0]:
                             self.set_metro(bpm=self.bpm + self.held_dir[0] * (5 if held > 1500 else 1))
+                if self.page == LIB_PAGE and self.sdl.SDL_GetTicks() - self.lib_glow_t0 < GLOW_MS + 40:
+                    self.dirty = True
                 if self.seq_on:
                     st = self.seq_step()
                     if st != self.seq_seen:

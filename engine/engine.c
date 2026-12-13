@@ -8,12 +8,13 @@
    effect: lo-fi, vinyl, cassette, filter+drive, tempo delay, reverb.
    Chain: voices -> volume -> effect -> limit -> recording and scope -> click.
    Version 5: a 16-step sequencer with 4 tracks that triggers slots inside the audio
-   thread, so its timing is exact and it keeps playing while the screen is busy. */
+   thread, so its timing is exact and it keeps playing while the screen is busy.
+   Version 6: 32 slots, slot 24 previews sounds from the library. */
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
 
-#define SLOTS 24
+#define SLOTS 32               /* 24 pads, slot 24 is the library preview, the rest spare */
 #define VOICES 8
 #define SCOPE 512
 #define RATE 22050
@@ -40,7 +41,7 @@ static volatile int metro_beat = 0;   /* beats counted since switch-on */
 static int click_pos = -1, click_accent = 0;
 #define CLICK_LEN 660                 /* 30 ms */
 
-int sb_version(void) { return 5; }
+int sb_version(void) { return 6; }
 
 /* ---- master effect ------------------------------------------------------------------- */
 enum { FX_OFF, FX_LOFI, FX_VINYL, FX_CASSETTE, FX_FILTER, FX_DELAY, FX_REVERB, FX_COUNT };
