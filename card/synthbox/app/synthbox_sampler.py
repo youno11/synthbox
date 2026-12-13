@@ -41,9 +41,10 @@ ACID = (198, 255, 0)
 DIM = (96, 100, 90)
 GRID = (40, 43, 37)
 ALERT = (255, 72, 48)
-VERSION = "1.3.1"
-PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX"]
-KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE = 4, 3, 1, 5
+VERSION = "1.4.0"
+PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ"]
+KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE, SEQ_PAGE = 4, 3, 1, 5, 6
+SEQ_STEPS = 16
 # master effects, in the engine's order: name, knob 1, knob 2 (SP-404 style bus effect)
 FX_LIST = [
     ("OFF", None, None),
@@ -252,7 +253,7 @@ def load_engine():
     if lib is None:
         return None
     try:
-        if lib.sb_version() != 4:
+        if lib.sb_version() != 5:
             return None
     except AttributeError:
         return None
@@ -275,6 +276,12 @@ def load_engine():
     lib.sb_trigger_rate.restype = None
     lib.sb_detect_period.argtypes = [ctypes.c_int]
     lib.sb_detect_period.restype = ctypes.c_int
+    lib.sb_seq.argtypes = [ctypes.c_int, ctypes.c_int]
+    lib.sb_seq.restype = None
+    lib.sb_seq_track.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+    lib.sb_seq_track.restype = None
+    lib.sb_seq_step.argtypes = []
+    lib.sb_seq_step.restype = ctypes.c_int
     lib.sb_fx.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
     lib.sb_fx.restype = None
     lib.sb_metro.argtypes = [ctypes.c_int, ctypes.c_int]
@@ -438,6 +445,11 @@ class App:
         self.state_changed = 0
         self.fx = 0
         self.fx_knobs = {k: list(v) for k, v in FX_DEFAULTS.items()}
+        self.seq_on = False
+        self.seq_bank = 0
+        self.seq_masks = [0] * PADS
+        self.seq_cursor = 0
+        self.seq_seen = -1
         self.load_state()
         settings = load_settings()
         try:
@@ -556,6 +568,7 @@ class App:
                     self.engine_load(k)
                 engine.sb_set_volume(int(self.volume * 256))
                 self.apply_fx()
+                self.apply_seq()
                 sdl.SDL_PauseAudioDevice(self.dev, 0)
         if self.engine is not None:
             step("audio: C engine, latency %d" % latency)
@@ -569,6 +582,9 @@ class App:
 
     # audio
     def trigger(self, pad):
+        if self.page == SEQ_PAGE and not self.learn:
+            self.seq_toggle(pad)
+            return
         if self.page == KEYS_PAGE and not self.learn:
             self.play_note({0: 4, 3: 5, 2: 6, 1: 7}[pad])
             return
@@ -695,6 +711,10 @@ class App:
                 st = json.load(f)
             self.bpm = max(30, min(300, int(st.get("bpm", 120))))
             self.fx = max(0, min(len(FX_LIST) - 1, int(st.get("fx", 0))))
+            seq = dict(st.get("seq", {}))
+            self.seq_bank = max(0, min(BANKS - 1, int(seq.get("bank", 0))))
+            masks = [int(m) & 0xFFFF for m in list(seq.get("masks", []))[:PADS]]
+            self.seq_masks = masks + [0] * (PADS - len(masks))
             for name, knobs in dict(st.get("fx_knobs", {})).items():
                 if name in self.fx_knobs:
                     self.fx_knobs[name] = [max(0, min(100, int(knobs[0]))), max(0, min(100, int(knobs[1])))]
@@ -705,7 +725,8 @@ class App:
         try:
             tmp = self.state_path() + ".part"
             with open(tmp, "w") as f:
-                json.dump({"bpm": self.bpm, "fx": self.fx, "fx_knobs": self.fx_knobs}, f)
+                json.dump({"bpm": self.bpm, "fx": self.fx, "fx_knobs": self.fx_knobs,
+                           "seq": {"bank": self.seq_bank, "masks": self.seq_masks}}, f)
             os.replace(tmp, self.state_path())
         except OSError as e:
             step("state not saved: %s" % e)
@@ -722,7 +743,35 @@ class App:
         if self.engine is not None:
             self.engine.sb_metro(1 if self.metro_on else 0, self.bpm)
             self.apply_fx()
+            self.apply_seq()
         self.dirty = True
+
+    # step sequencer
+    def apply_seq(self):
+        if self.engine is None:
+            return
+        for t in range(PADS):
+            self.engine.sb_seq_track(t, self.seq_bank * PADS + t, self.seq_masks[t])
+        self.engine.sb_seq(1 if self.seq_on else 0, self.bpm)
+
+    def seq_changed(self):
+        self.apply_seq()
+        self.state_changed = self.sdl.SDL_GetTicks()
+        self.dirty = True
+
+    def seq_toggle(self, track):
+        self.seq_masks[track] ^= 1 << self.seq_cursor
+        if not self.seq_on and self.seq_masks[track] >> self.seq_cursor & 1 and self.engine is not None:
+            self.engine.sb_trigger(self.seq_bank * PADS + track)      # hear the step you set
+        self.seq_changed()
+
+    def seq_play(self, on=None):
+        self.seq_on = (not self.seq_on) if on is None else on
+        self.seq_seen = -1
+        self.seq_changed()
+
+    def seq_step(self):
+        return self.engine.sb_seq_step() if self.engine is not None else -1
 
     # master effect
     def fx_values(self):
@@ -792,6 +841,19 @@ class App:
         return self.metro_beat_seen
 
     def move(self, dx, dy):
+        if self.page == SEQ_PAGE and not self.learn:
+            if dx:
+                self.seq_cursor = (self.seq_cursor + dx) % SEQ_STEPS
+                now = self.sdl.SDL_GetTicks()
+                self.held_dir, self.held_t0, self.held_last = (dx, 0), now, now
+                self.dirty = True
+            elif dy < 0:
+                self.seq_play()
+            elif dy > 0:
+                for t in range(PADS):                      # clear the column under the cursor
+                    self.seq_masks[t] &= ~(1 << self.seq_cursor)
+                self.seq_changed()
+            return
         if self.page == FX_PAGE and not self.learn:
             if dy:
                 self.set_fx(fx=self.fx + dy)
@@ -1196,6 +1258,12 @@ class App:
             self.page = (self.page - 1) % len(PAGES)
         elif b == cfg.get("r1"):
             self.page = (self.page + 1) % len(PAGES)
+        elif b == cfg.get("l2") and self.page == SEQ_PAGE:
+            self.seq_bank = (self.seq_bank - 1) % BANKS
+            self.seq_changed()
+        elif b == cfg.get("r2") and self.page == SEQ_PAGE:
+            self.seq_bank = (self.seq_bank + 1) % BANKS
+            self.seq_changed()
         elif b == cfg.get("l2") and self.page == FX_PAGE:
             self.set_fx(d2=-5)
         elif b == cfg.get("r2") and self.page == FX_PAGE:
@@ -1411,7 +1479,7 @@ class App:
             self.text("SAVING", 16, 10, ALERT, 2)
         else:
             self.text("SYNTHBOX/MK-I", 16, 10, INK, 2)
-        tx = 150
+        tx = 134
         for k, name in enumerate(PAGES):
             label = "%d %s" % (k + 1, name)
             if k == self.page:
@@ -1419,7 +1487,7 @@ class App:
                 self.text(label, tx, 10, BG, 2)
             else:
                 self.text(label, tx, 10, DIM, 2)
-            tx += self.text_w(label, 2) + 16
+            tx += self.text_w(label, 2) + 12
         if self.metro_on:
             lit = self.sdl.SDL_GetTicks() - self.beat_t < 120
             self.fill(530, 9, 12, 12, (ALERT if self.beat_accent else ACID) if lit else GRID)
@@ -1593,6 +1661,52 @@ class App:
             self.fill(x0, sy + sh // 2, W - 16 - x0, 1, DIM)
         pads = "PADS YXAB PLAY BANK %d" % (self.bank + 1)
         self.text(pads, x0, sy + sh + 14, DIM, 2)
+        self.flush_and_present()
+
+    def draw_seq(self):
+        self.chrome("< > STEP  YXAB SET  ^ PLAY  V CLEAR  L2 R2 KIT")
+        state = "PLAY" if self.seq_on else "STOP"
+        self.text(state, 16, 44, ACID if self.seq_on else DIM, 4)
+        info = "%d BPM  KIT B%d  STEP %02d" % (self.bpm, self.seq_bank + 1, self.seq_cursor + 1)
+        self.text(info, W - 16 - self.text_w(info, 2), 52, INK, 2)
+        if self.engine is None:
+            self.text("SEQ NEEDS THE C ENGINE", 16, 100, ALERT, 2)
+            self.text("SET ENGINE C IN SETTINGS.JSON", 16, 124, DIM, 2)
+            self.flush_and_present()
+            return
+        x0, y0 = 150, 96
+        cw = (W - 16 - x0) // SEQ_STEPS                  # 29 px per step
+        rh = 70
+        playing = self.seq_step()
+        # step numbers and the cursor column
+        for c in range(SEQ_STEPS):
+            x = x0 + c * cw
+            lab = "%d" % (c + 1)
+            lx = x + (8 if c < 9 else 3)
+            if c == self.seq_cursor:
+                self.fill(x, y0 - 18, cw - 3, 14, ACID)
+                self.text(lab, lx, y0 - 15, BG, 2)
+            else:
+                self.text(lab, lx, y0 - 15, INK if c % 4 == 0 else DIM, 2)
+        for t in range(PADS):
+            y = y0 + t * rh
+            slot = self.seq_bank * PADS + t
+            name = self.names[slot] if slot < len(self.names) else "EMPTY"
+            self.text(PAD_ORDER[t], 16, y + 10, ACID, 3)
+            first, _, rest = name.partition(" ")
+            self.text(first[:12], 44, y + 12, INK, 2)
+            self.text(rest[:12], 44, y + 30, DIM, 2)
+            for c in range(SEQ_STEPS):
+                x = x0 + c * cw
+                on = self.seq_masks[t] >> c & 1
+                col = ACID if on else (GRID if c // 4 % 2 == 0 else (24, 26, 22))
+                self.fill(x, y + 4, cw - 3, rh - 14, col)
+                if c == playing:
+                    self.fill(x, y + rh - 8, cw - 3, 4, ALERT if on else INK)
+            self.fill(16, y + rh - 3, W - 32, 1, GRID)
+        # cursor frame around the column
+        cx = x0 + self.seq_cursor * cw
+        self.frame(cx - 2, y0 + 2, cw + 1, PADS * rh - 8, INK, 1)
         self.flush_and_present()
 
     def draw_keys(self):
@@ -1794,7 +1908,7 @@ class App:
         for k, f in enumerate(self.flash):
             if f:
                 self.flash[k] = f - 1
-        self.dirty = any(self.flash) or (self.page in (1, 3, 4, 5) and self.is_playing()) or \
+        self.dirty = any(self.flash) or (self.page in (1, 3, 4, 5, 6) and self.is_playing()) or \
             (self.page == KEYS_PAGE and bool(self.sounding))
 
     def draw(self):
@@ -1810,8 +1924,10 @@ class App:
             self.draw_rec()
         elif self.page == KEYS_PAGE:
             self.draw_keys()
-        else:
+        elif self.page == FX_PAGE:
             self.draw_fx()
+        else:
+            self.draw_seq()
 
     def run(self, max_frames=0, on_frame=None):
         n = 0
@@ -1826,17 +1942,27 @@ class App:
                 if playing != self.was_playing:
                     self.was_playing = playing
                     self.dirty = True
-                if self.held_dir and self.page in (WAVE_PAGE, REC_PAGE, FX_PAGE) and not self.learn:
+                if self.held_dir and self.page in (WAVE_PAGE, REC_PAGE, FX_PAGE, SEQ_PAGE) and not self.learn:
                     held = now - self.held_t0
                     if held > 300 and now - self.held_last >= (50 if self.page == WAVE_PAGE else 90):
                         self.held_last = now
                         if self.page == WAVE_PAGE:
                             self.nudge_trim(self.held_dir[0], self.held_dir[1], fast=held > 1200)
+                        elif self.page == SEQ_PAGE:
+                            if self.held_dir[0]:
+                                self.seq_cursor = (self.seq_cursor + self.held_dir[0]) % SEQ_STEPS
+                                self.dirty = True
                         elif self.page == FX_PAGE:
                             if self.held_dir[0]:
                                 self.set_fx(d1=self.held_dir[0] * (4 if held > 1200 else 1))
                         elif self.held_dir[0]:
                             self.set_metro(bpm=self.bpm + self.held_dir[0] * (5 if held > 1500 else 1))
+                if self.seq_on:
+                    st = self.seq_step()
+                    if st != self.seq_seen:
+                        self.seq_seen = st
+                        if self.page == SEQ_PAGE:
+                            self.dirty = True
                 if self.metro_on:
                     b = self.metro_beat()
                     if b != self.metro_beat_seen_ui:
@@ -1886,6 +2012,7 @@ class App:
             self.save_state()
         if self.engine is not None:
             self.engine.sb_metro(0, self.bpm)
+            self.engine.sb_seq(0, self.bpm)
         if self.trims_changed:
             self.save_trims()
         if self.recording:

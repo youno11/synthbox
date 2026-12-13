@@ -47,7 +47,11 @@ script = {
     120: page(3), 150: snap("screen-rec-metro"),
     152: lambda a: (a.set_metro(on=False), setattr(a, "selected", 4), a.set_fx(fx=5), page(5)(a)),
     154: lambda a: (h.button(3),), 162: lambda a: (h.button(1),), 172: snap("screen-fx"),
-    174: lambda a: h.button(9),
+    174: lambda a: (a.set_fx(fx=0), setattr(a, "seq_bank", 0),
+                    setattr(a, "seq_masks", [0b0001000100010001, 0b0100010001000100, 0b0000100000001000, 0b1010101010101010]),
+                    setattr(a, "seq_cursor", 6), page(6)(a), a.seq_play(True)),
+    205: snap("screen-seq"),
+    206: lambda a: (a.seq_play(False), h.button(9)),
 }
 h.run_script(app, script, 400)
 for name, im in shots.items():

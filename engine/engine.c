@@ -6,7 +6,9 @@
    never recorded.
    Version 4: one master effect after the mix, in the spirit of an SP-404 bus
    effect: lo-fi, vinyl, cassette, filter+drive, tempo delay, reverb.
-   Chain: voices -> volume -> effect -> limit -> recording and scope -> click. */
+   Chain: voices -> volume -> effect -> limit -> recording and scope -> click.
+   Version 5: a 16-step sequencer with 4 tracks that triggers slots inside the audio
+   thread, so its timing is exact and it keeps playing while the screen is busy. */
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
@@ -38,7 +40,7 @@ static volatile int metro_beat = 0;   /* beats counted since switch-on */
 static int click_pos = -1, click_accent = 0;
 #define CLICK_LEN 660                 /* 30 ms */
 
-int sb_version(void) { return 4; }
+int sb_version(void) { return 5; }
 
 /* ---- master effect ------------------------------------------------------------------- */
 enum { FX_OFF, FX_LOFI, FX_VINYL, FX_CASSETTE, FX_FILTER, FX_DELAY, FX_REVERB, FX_COUNT };
@@ -240,6 +242,45 @@ void sb_trigger_rate(int slot, unsigned step_q16) {
 
 void sb_stop_all(void) { for (int v = 0; v < VOICES; v++) voices[v].active = 0; }
 
+/* ---- step sequencer: 4 tracks x 16 sixteenth-note steps ------------------------- */
+#define SEQ_TRACKS 4
+#define SEQ_STEPS 16
+static volatile int seq_on = 0, seq_bpm = 120, seq_cur = -1;
+static volatile unsigned seq_mask[SEQ_TRACKS];
+static volatile int seq_slot[SEQ_TRACKS] = {0, 1, 2, 3};
+static int seq_next = 0;
+static uint64_t seq_acc_q16 = 0;
+static volatile unsigned seq_count = 0;
+
+void sb_seq(int on, int bpm) {
+    if (bpm < 30) bpm = 30;
+    if (bpm > 300) bpm = 300;
+    seq_bpm = bpm;
+    if (on && !seq_on) { seq_next = 0; seq_acc_q16 = ~(uint64_t)0 >> 1; seq_cur = -1; }   /* first step at once */
+    if (!on) seq_cur = -1;
+    seq_on = on ? 1 : 0;
+}
+void sb_seq_track(int track, int slot, unsigned mask) {
+    if (track < 0 || track >= SEQ_TRACKS) return;
+    seq_slot[track] = slot;
+    seq_mask[track] = mask & 0xFFFFu;
+}
+int sb_seq_step(void) { return seq_on ? seq_cur : -1; }
+unsigned sb_seq_count(void) { return seq_count; }
+
+static void seq_tick(void) {
+    uint64_t period_q16 = ((uint64_t)RATE * 15u << 16) / (unsigned)seq_bpm;   /* one 1/16 note */
+    seq_acc_q16 += 65536u;
+    if (seq_acc_q16 < period_q16) return;
+    seq_acc_q16 = seq_acc_q16 >= 2 * period_q16 ? 0 : seq_acc_q16 - period_q16;
+    int step = seq_next;
+    seq_next = (seq_next + 1) % SEQ_STEPS;
+    seq_cur = step;
+    seq_count++;
+    for (int t = 0; t < SEQ_TRACKS; t++)
+        if (seq_mask[t] & (1u << step)) sb_trigger(seq_slot[t]);
+}
+
 void sb_set_volume(int q8) { volume_q8 = q8 < 0 ? 0 : (q8 > 256 ? 256 : q8); }
 
 int sb_active(void) {
@@ -348,6 +389,7 @@ void sb_callback(void *userdata, uint8_t *stream, int len) {
     if (fx_type != fx_prev_type) { fx_reset(); fx_prev_type = fx_type; }
     for (int i = 0; i < n; i++) {
         int32_t acc = 0;
+        if (seq_on) seq_tick();
         for (int v = 0; v < VOICES; v++) {
             Voice *vo = &voices[v];
             if (!vo->active) continue;

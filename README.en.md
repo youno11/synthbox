@@ -9,7 +9,8 @@ A sampler for ArkOS handhelds (R36S and its clones, RK3326). 24 pads in 6 banks,
 ## Features
 
 - **24 pads, 6 banks.** Y, X, A, B play the four pads of the selected bank; the D-pad moves a cursor over the grid.
-- **Six pages:** PADS (grid), WAVE (waveform, trimming), LIST (all samples and status), REC (recorder and metronome), KEYS (piano), FX (effects).
+- **Seven pages:** PADS (grid), WAVE (waveform, trimming), LIST (all samples and status), REC (recorder and metronome), KEYS (piano), FX (effects), SEQ (sequencer).
+- **Step sequencer (SEQ page)** in the style of TR drum machines: 4 tracks of 16 steps at the metronome tempo. It runs inside the audio engine, so timing is exact and it keeps playing while you switch pages.
 - **SP-404 style effects (FX page):** Lo-Fi, Vinyl, Cassette, Filter, tempo Delay, Reverb. One effect on the whole sound with two knobs; recordings capture the sound with the effect, as you hear it.
 - **Piano (KEYS page).** Any pad plays the notes of a scale; the keyboard shows the sounding notes and the engine detects the sample's own note.
 - **Metronome** with tap tempo; you hear it, the recording doesn't.
@@ -42,6 +43,7 @@ A sampler for ArkOS handhelds (R36S and its clones, RK3326). 24 pads in 6 banks,
 | D-pad and Y B A X on KEYS | scale notes, L2/R2 octave |
 | D-pad on REC | metronome: up on/off, left/right tempo, down tap |
 | FX page | up/down effect, left/right knob 1, L2/R2 knob 2 |
+| SEQ page | left/right step, Y X A B set a step, up start/stop, down clear column, L2/R2 kit |
 | START | quit to the menu |
 
 The detailed guides in `docs/` are in Russian. The code comments and the in-app text are in English.
@@ -50,7 +52,7 @@ The detailed guides in `docs/` are in Russian. The code comments and the in-app 
 
 ```
 bash engine/build.sh                          # build the C engine (needs: pip install ziglang)
-python3 -m unittest discover -s tests -v      # 39 tests, desktop Linux with libSDL2
+python3 -m unittest discover -s tests -v      # 44 tests, desktop Linux with libSDL2
 bash scripts/package.sh                       # dist/synthbox-pack.zip
 ```
 

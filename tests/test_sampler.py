@@ -99,6 +99,7 @@ class EngineCore(unittest.TestCase):
     def tearDown(self):
         if hasattr(self, "lib"):
             self.lib.sb_fx(0, 0, 0, 120)
+            self.lib.sb_seq(0, 120)
             self.lib.sb_stop_all()
 
     def rms(self, a):
@@ -171,6 +172,36 @@ class EngineCore(unittest.TestCase):
         self.render(64)
         self.lib.sb_trigger(0)
         self.assertEqual(list(self.render(4000)), list(dry))
+
+
+    def test_sequencer_triggers_on_exact_sixteenths(self):
+        click = (self.ct.c_int16 * 40)(*([12000] * 40))
+        self.lib.sb_load(0, click, 40)
+        self.lib.sb_seq_track(0, 0, 0b0001000100010001)        # every beat
+        for t in (1, 2, 3):
+            self.lib.sb_seq_track(t, 0, 0)
+        self.lib.sb_stop_all()
+        self.lib.sb_seq(1, 120)
+        out = self.render(sb.RATE * 2)
+        self.lib.sb_seq(0, 120)
+        starts = [k for k in range(len(out)) if out[k] > 5000 and (k == 0 or out[k - 1] < 5000)]
+        self.assertEqual(starts, [0, 11025, 22050, 33075])       # a quarter note at 120 bpm
+        self.assertEqual(self.lib.sb_seq_step(), -1)
+
+    def test_sequencer_steps_are_recorded(self):
+        click = (self.ct.c_int16 * 40)(*([12000] * 40))
+        self.lib.sb_load(0, click, 40)
+        self.lib.sb_seq_track(0, 0, 1)
+        for t in (1, 2, 3):
+            self.lib.sb_seq_track(t, 0, 0)
+        self.lib.sb_stop_all()
+        rec = (self.ct.c_int16 * 2000)()
+        self.lib.sb_rec_start(rec, 2000)
+        self.lib.sb_seq(1, 120)
+        self.render(2000)
+        self.lib.sb_seq(0, 120)
+        self.lib.sb_rec_stop()
+        self.assertEqual(max(rec), 12000)
 
 
 class SelfTest(unittest.TestCase):
@@ -605,6 +636,62 @@ class Effects(unittest.TestCase):
         reds = sum(1 for i in range(0, len(px), 3)
                    if (px[i] > 200 and px[i + 1] < 120 and px[i + 2] < 100) or (px[i + 2] > 200 and px[i + 1] < 120 and px[i] < 100))
         self.assertGreater(reds, 200, "the red warning should be visible")
+        app.close()
+
+
+class Sequencer(unittest.TestCase):
+    def test_seq_page_controls_and_saved_pattern(self):
+        card = h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = sb.SEQ_PAGE
+        app.on_button(app.cfg["pads"]["Y"])                # step 1 on track Y
+        app.move(1, 0)
+        app.move(1, 0)                                     # cursor to step 3
+        app.on_button(app.cfg["pads"]["B"])                # step 3 on track B
+        app.on_button(app.cfg["pads"]["A"])
+        app.on_button(app.cfg["pads"]["A"])                # on and off again
+        self.assertEqual(app.seq_masks, [0b1, 0, 0, 0b100])
+        vol = app.volume
+        app.on_button(app.cfg["r2"])                       # R2: next kit, not volume
+        self.assertEqual((app.seq_bank, app.volume), (1, vol))
+        app.move(0, -1)                                    # up: play
+        self.assertTrue(app.seq_on)
+        app.move(-1, 0)
+        app.move(-1, 0)
+        app.move(-1, 0)                                    # wraps to step 16
+        self.assertEqual(app.seq_cursor, 15)
+        app.move(0, -1)                                    # up: stop
+        self.assertFalse(app.seq_on)
+        app.close()
+        with open(os.path.join(card, "state.json")) as f:
+            st = json.load(f)
+        self.assertEqual(st["seq"], {"bank": 1, "masks": [1, 0, 0, 4]})
+        app2 = sb.App(h.sdl(), False)
+        self.assertEqual((app2.seq_bank, app2.seq_masks), (1, [1, 0, 0, 4]))
+        app2.close()
+
+    def test_down_clears_the_column_and_pads_play_normally_elsewhere(self):
+        h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = sb.SEQ_PAGE
+        for pad in ("Y", "X", "A", "B"):
+            app.on_button(app.cfg["pads"][pad])
+        app.move(0, 1)                                     # down: clear column 1
+        self.assertEqual(app.seq_masks, [0, 0, 0, 0])
+        app.page = 0
+        app.on_button(app.cfg["pads"]["Y"])
+        self.assertEqual(app.seq_masks, [0, 0, 0, 0], "pads on other pages must not edit the pattern")
+        app.close()
+
+    def test_python_mixer_shows_a_note(self):
+        h.fresh_card(engine="python")
+        app = sb.App(h.sdl(), False)
+        app.page = sb.SEQ_PAGE
+        app.draw()
+        w, hh, px = h.frame_rgb(app)
+        reds = sum(1 for i in range(0, len(px), 3)
+                   if (px[i] > 200 and px[i + 1] < 120 and px[i + 2] < 100) or (px[i + 2] > 200 and px[i + 1] < 120 and px[i] < 100))
+        self.assertGreater(reds, 200)
         app.close()
 
 
