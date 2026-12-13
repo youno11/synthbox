@@ -8,3 +8,7 @@ card/synthbox/theme/synthbox/art/mono.ttf
 
 Everything else (code, the 24 samples in card/synthbox/samples, logos, images) was made for
 this project and is covered by the MIT license in LICENSE.
+
+The boot poster generator uses the Unbounded and JetBrains Mono fonts (tools-dev/fonts),
+both licensed under the SIL Open Font License 1.1. The fonts are only used to draw
+card/synthbox/app/boot_poster.bmp; they are not shipped to the console.

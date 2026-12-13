@@ -829,6 +829,34 @@ class Library(unittest.TestCase):
             sb.LIBRARY_DIRS = saved
 
 
+class BootPoster(unittest.TestCase):
+    def test_poster_stays_for_its_time_then_the_app_runs(self):
+        h.fresh_card()
+        sb.SPLASH_SECONDS = 0.5
+        try:
+            app = sb.App(h.sdl(), False)
+            self.assertIsNotNone(app.poster, "boot_poster.bmp should load")
+            t0 = time.time()
+            seen = {}
+            h.run_script(app, {1: lambda a: seen.setdefault("poster", a.poster)}, 3)
+            self.assertGreaterEqual(time.time() - t0, 0.4)
+            self.assertIsNone(seen["poster"], "the poster is gone once the sampler runs")
+        finally:
+            sb.SPLASH_SECONDS = 0
+
+    def test_any_button_skips_the_poster(self):
+        h.fresh_card()
+        sb.SPLASH_SECONDS = 5
+        try:
+            app = sb.App(h.sdl(), False)
+            h.button(app.cfg["pads"]["Y"])
+            t0 = time.time()
+            h.run_script(app, {}, 2)
+            self.assertLess(time.time() - t0, 2.0)
+        finally:
+            sb.SPLASH_SECONDS = 0
+
+
 class MenuEntry(unittest.TestCase):
     CFG = """<?xml version="1.0"?>
 <systemList>

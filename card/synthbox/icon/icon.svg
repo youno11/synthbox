@@ -3,7 +3,9 @@
 <rect x="0" y="0" width="512" height="512"/>
 </g>
 <g shape-rendering="geometricPrecision">
-<circle cx="256.0" cy="256.0" r="201.1" fill="none" stroke="#b87333" stroke-width="28.0"/>
+<circle cx="256.0" cy="256.0" r="201.1" fill="none" stroke="#0c0c0e" stroke-width="28.0"/>
+<circle cx="256.0" cy="256.0" r="213.5" fill="none" stroke="#60688c" stroke-width="3.0"/>
+<circle cx="256.0" cy="256.0" r="188.6" fill="none" stroke="#60688c" stroke-width="3.0"/>
 <polygon points="265.7,172.9 265.7,54.9 246.3,54.9 246.3,172.9" fill="#0e0e0e" stroke="#6e7068" stroke-width="2.6"/>
 <polygon points="275.4,178.3 275.4,149.4 236.6,149.4 236.6,178.3" fill="#0e0e0e" stroke="#6e7068" stroke-width="2.6"/>
 <polygon points="179.2,289.2 77.0,348.2 86.7,364.9 188.9,305.9" fill="#0e0e0e" stroke="#6e7068" stroke-width="2.6"/>

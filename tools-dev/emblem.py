@@ -1,8 +1,9 @@
-"""The Synthbox emblem: a copper ring, three black holders at 120 degrees, a violet hexagon
-with an acid-green core. Shared by make_logo.py and make_art.py (Pillow and SVG)."""
+"""The Synthbox emblem: a black ring with a thin light rim, three black holders at 120 degrees,
+a violet hexagon with an acid-green core. Shared by make_logo.py and make_art.py (Pillow and SVG)."""
 import math
 
-COPPER = (184, 115, 51)
+RING = (12, 12, 14)
+RING_EDGE = (96, 104, 140)
 HOLDER = (14, 14, 14)
 HOLDER_EDGE = (110, 112, 104)
 VIOLET = (123, 79, 214)
@@ -49,7 +50,11 @@ def draw(img, cx, cy, r, ss=4):
     for kind, data in parts(c, c, r * ss):
         if kind == "ring":
             x, y, rr, w = data
-            d.ellipse([x - rr, y - rr, x + rr, y + rr], outline=COPPER + (255,), width=int(w))
+            d.ellipse([x - rr, y - rr, x + rr, y + rr], outline=RING + (255,), width=int(w))
+            e = max(1, ss * 2)
+            d.ellipse([x - rr, y - rr, x + rr, y + rr], outline=RING_EDGE + (255,), width=e)
+            ri = rr - w
+            d.ellipse([x - ri - e, y - ri - e, x + ri + e, y + ri + e], outline=RING_EDGE + (255,), width=e)
         elif kind == "arm":
             d.polygon(data, fill=HOLDER + (255,), outline=HOLDER_EDGE + (255,), width=max(1, ss * 2))
         elif kind == "hex":
@@ -70,7 +75,9 @@ def svg(cx, cy, r):
     for kind, data in parts(cx, cy, r):
         if kind == "ring":
             x, y, rr, w = data
-            out.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="%s" stroke-width="%.1f"/>' % (x, y, rr - w / 2, col(COPPER), w))
+            out.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="%s" stroke-width="%.1f"/>' % (x, y, rr - w / 2, col(RING), w))
+            for re_ in (rr - r * 0.007, rr - w + r * 0.007):
+                out.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="none" stroke="%s" stroke-width="%.1f"/>' % (x, y, re_, col(RING_EDGE), r * 0.014))
         elif kind == "arm":
             out.append('<polygon points="%s" fill="%s" stroke="%s" stroke-width="%.1f"/>' % (pts(data), col(HOLDER), col(HOLDER_EDGE), r * 0.012))
         else:

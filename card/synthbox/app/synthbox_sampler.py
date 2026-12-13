@@ -42,7 +42,7 @@ ACID = (198, 255, 0)
 DIM = (96, 100, 90)
 GRID = (40, 43, 37)
 ALERT = (255, 72, 48)
-VERSION = "1.8.0"
+VERSION = "1.9.0"
 PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB"]
 KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE, SEQ_PAGE, LIB_PAGE = 4, 3, 1, 5, 6, 7
 PREVIEW_SLOT = 24
@@ -199,6 +199,12 @@ def load_sdl():
         "SDL_CloseAudioDevice": (None, [u32]),
         "SDL_LockAudioDevice": (None, [u32]),
         "SDL_UnlockAudioDevice": (None, [u32]),
+        "SDL_RWFromFile": (vp, [ctypes.c_char_p, ctypes.c_char_p]),
+        "SDL_LoadBMP_RW": (vp, [vp, i]),
+        "SDL_CreateTextureFromSurface": (vp, [vp, vp]),
+        "SDL_FreeSurface": (None, [vp]),
+        "SDL_RenderCopy": (i, [vp, vp, vp, vp]),
+        "SDL_DestroyTexture": (None, [vp]),
     }
     for name, (res, args) in sig.items():
         f = getattr(lib, name)
@@ -208,6 +214,7 @@ def load_sdl():
 
 
 CARD_BUTTONS = "/roms/synthbox/buttons.json"
+SPLASH_SECONDS = 4.5            # the boot poster; "splash_seconds" in settings.json overrides, 0 turns it off
 LEARN_STEPS = [("Y", "pad"), ("X", "pad"), ("A", "pad"), ("B", "pad"), ("L1", "l1"), ("R1", "r1"),
                ("L2", "l2"), ("R2", "r2"), ("START", "start"), ("SELECT", "select"), ("DPAD LEFT", "left"), ("DPAD RIGHT", "right"),
                ("DPAD UP", "up"), ("DPAD DOWN", "down")]
@@ -562,9 +569,20 @@ class App:
         # show something right away, so a later hang is never a blank screen
         sdl.SDL_SetRenderDrawColor(self.ren, BG[0], BG[1], BG[2], 255)
         sdl.SDL_RenderClear(self.ren)
-        self.emblem(W // 2, 180, 90)
-        label = "SYNTHBOX/MK-I  STARTING"
-        self.text(label, (W - self.text_w(label, 3)) // 2, 300, ACID, 3)
+        self.poster = None
+        try:
+            self.splash_ms = int(float(settings.get("splash_seconds", SPLASH_SECONDS)) * 1000)
+        except (TypeError, ValueError):
+            self.splash_ms = int(SPLASH_SECONDS * 1000)
+        if not learn and self.splash_ms > 0:
+            self.load_poster()
+        if self.poster:
+            self.poster_t0 = sdl.SDL_GetTicks()
+            sdl.SDL_RenderCopy(self.ren, self.poster, None, None)
+        else:
+            self.emblem(W // 2, 180, 90)
+            label = "SYNTHBOX/MK-I  STARTING"
+            self.text(label, (W - self.text_w(label, 3)) // 2, 300, ACID, 3)
         self.flush()
         sdl.SDL_RenderPresent(self.ren)
         step("first frame shown, joysticks: %d" % sdl.SDL_NumJoysticks())
@@ -1885,8 +1903,8 @@ class App:
                     self.fill(int(round(a)), y, max(1, int(round(b - a))), 2, col)   # 2 rows tall: no gaps when the screen is scaled
 
     def emblem(self, cx, cy, r):
-        """the Synthbox emblem: copper ring, three dark holders at 120 degrees, violet hexagon, acid core"""
-        copper, holder, edge, violet = (184, 115, 51), (14, 14, 14), (110, 112, 104), (123, 79, 214)
+        """the Synthbox emblem: black ring with a light rim, three dark holders at 120 degrees, violet hexagon, acid core"""
+        ring, rim, holder, edge, violet = (12, 12, 14), (96, 104, 140), (14, 14, 14), (110, 112, 104), (123, 79, 214)
         ring_w = max(1.5, r * 0.13)
         inner = r - ring_w
         for y in range(int(cy - r), int(cy + r)):    # the ring, as spans left and right of the hole
@@ -1896,11 +1914,15 @@ class App:
             xo = math.sqrt(r * r - dy * dy)
             xi = math.sqrt(inner * inner - dy * dy) if dy < inner else 0.0
             if xi <= 0:
-                self.fill(int(round(cx - xo)), y, max(1, int(round(2 * xo))), 2, copper)
+                self.fill(int(round(cx - xo)), y, max(1, int(round(2 * xo))), 2, ring)
             else:
                 w = max(1, int(round(xo - xi)))
-                self.fill(int(round(cx - xo)), y, w, 2, copper)
-                self.fill(int(round(cx + xi)), y, w, 2, copper)
+                self.fill(int(round(cx - xo)), y, w, 2, ring)
+                self.fill(int(round(cx + xi)), y, w, 2, ring)
+        segs = max(24, int(r * 2))
+        for rr in (r, inner + 0.5):                      # thin rims so the black ring reads on the dark screen
+            self.lines([(int(round(cx + rr * math.cos(2 * math.pi * i / segs))), int(round(cy + rr * math.sin(2 * math.pi * i / segs))))
+                        for i in range(segs + 1)], rim)
         hex_a = r * 0.42
         hw = max(0.8, r * 0.05)
         for ang in (90, 210, 330):
@@ -2328,7 +2350,57 @@ class App:
         else:
             self.draw_lib()
 
+    def load_poster(self):
+        """the boot poster: boot_poster.bmp (640x480) next to this file, plus where its loading bar is"""
+        path = os.path.join(HERE, "boot_poster.bmp")
+        if not os.path.exists(path):
+            return
+        surf = self.sdl.SDL_LoadBMP_RW(self.sdl.SDL_RWFromFile(path.encode(), b"rb"), 1)
+        if not surf:
+            step("poster not loaded: %s" % self.sdl.SDL_GetError())
+            return
+        self.poster = self.sdl.SDL_CreateTextureFromSurface(self.ren, surf)
+        self.sdl.SDL_FreeSurface(surf)
+        self.poster_bar = (342, 452, 278, 8)
+        try:
+            with open(os.path.join(HERE, "boot_poster.json")) as f:
+                b = json.load(f)["bar"]
+                self.poster_bar = (int(b["x"]), int(b["y"]), int(b["w"]), int(b["h"]))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+
+    def hold_poster(self):
+        """keep the boot poster up for splash_seconds, filling its loading bar; any button skips it"""
+        if not self.poster:
+            return
+        sdl = self.sdl
+        ev = SDLEvent()
+        skipped = False
+        while not skipped:
+            now = sdl.SDL_GetTicks()
+            done = (now - self.poster_t0) / float(self.splash_ms)
+            if done >= 1:
+                break
+            while sdl.SDL_PollEvent(ctypes.byref(ev)):
+                etype = struct.unpack_from("<I", bytes(ev.data), 0)[0]
+                if etype in (SDL_JOYBUTTONDOWN, SDL_KEYDOWN):
+                    skipped = True
+                elif etype == SDL_QUIT:
+                    self.running = False
+                    skipped = True
+            x, y, w, h = self.poster_bar
+            sdl.SDL_RenderCopy(self.ren, self.poster, None, None)
+            self.fill(x, y, max(1, int(w * min(1.0, done))), h, ACID)
+            self.flush()
+            sdl.SDL_RenderPresent(self.ren)
+            sdl.SDL_Delay(30)
+        step("poster %s after %d ms" % ("skipped" if skipped else "shown", sdl.SDL_GetTicks() - self.poster_t0))
+        sdl.SDL_DestroyTexture(self.poster)
+        self.poster = None
+        self.dirty = True
+
     def run(self, max_frames=0, on_frame=None):
+        self.hold_poster()
         n = 0
         last_draw = 0
         while self.running:
@@ -2414,6 +2486,9 @@ class App:
         self.close()
 
     def close(self):
+        if self.poster:
+            self.sdl.SDL_DestroyTexture(self.poster)
+            self.poster = None
         if self.state_changed:
             self.save_state()
         if self.engine is not None:

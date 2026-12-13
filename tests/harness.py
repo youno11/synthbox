@@ -46,6 +46,7 @@ def fresh_card(buttons=FULL_BUTTONS, engine="c"):
     sb.SAMPLE_DIRS = [os.path.join(ROOT, "card", "synthbox", "samples")]
     sb.LIBRARY_DIRS = [os.path.join(ROOT, "card", "synthbox", "library")]
     sb.KIT_FILES = [os.path.join(card, "kit.json")]
+    sb.SPLASH_SECONDS = 0          # no boot poster in tests, unless a test turns it on
     sb.load_settings = lambda: {"engine": engine, "latency": 256, "buffer": 1536}
     os.environ["SDL_DISKAUDIOFILE"] = os.path.join(card, "audio_out.raw")
     return card

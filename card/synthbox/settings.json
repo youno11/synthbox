@@ -1,5 +1,6 @@
 {
   "engine": "c",
   "latency": 256,
-  "buffer": 1536
+  "buffer": 1536,
+  "splash_seconds": 4.5
 }

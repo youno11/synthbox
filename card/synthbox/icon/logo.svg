@@ -866,7 +866,9 @@
 <rect x="590" y="176" width="6" height="1"/>
 </g>
 <g shape-rendering="geometricPrecision">
-<circle cx="110.0" cy="110.0" r="86.0" fill="none" stroke="#b87333" stroke-width="12.0"/>
+<circle cx="110.0" cy="110.0" r="86.0" fill="none" stroke="#0c0c0e" stroke-width="12.0"/>
+<circle cx="110.0" cy="110.0" r="91.4" fill="none" stroke="#60688c" stroke-width="1.3"/>
+<circle cx="110.0" cy="110.0" r="80.7" fill="none" stroke="#60688c" stroke-width="1.3"/>
 <polygon points="114.1,74.5 114.1,24.0 105.9,24.0 105.9,74.5" fill="#0e0e0e" stroke="#6e7068" stroke-width="1.1"/>
 <polygon points="118.3,76.8 118.3,64.4 101.7,64.4 101.7,76.8" fill="#0e0e0e" stroke="#6e7068" stroke-width="1.1"/>
 <polygon points="77.1,124.2 33.4,149.4 37.6,156.6 81.3,131.4" fill="#0e0e0e" stroke="#6e7068" stroke-width="1.1"/>

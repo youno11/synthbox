@@ -25,7 +25,7 @@ bash engine/build.sh
 python3 -m unittest discover -s tests -v
 ```
 
-50 тестов, около 20 секунд:
+52 теста, около 20 секунд:
 
 - движок напрямую: точность определения ноты, шум без ноты, частота при игре по нотам, метроном вовремя и не в записи;
 - семплер находит SDL2, все 24 сэмпла загружаются;
@@ -57,6 +57,7 @@ python3 -m unittest discover -s tests -v
 | `tools-dev/make_samples.py` | 24 сэмпла и `demo_phonk_loop.wav` |
 | `tools-dev/make_library.py` | библиотека на 500 звуков в `card/synthbox/library` (нужны numpy и scipy) |
 | `tools-dev/make_logo.py` | логотип и иконку с эмблемой в PNG, JPG, SVG, а также `docs/images/logo.png` (эмблема рисуется в `tools-dev/emblem.py`) |
+| `tools-dev/make_boot_poster.py` | загрузочный постер `card/synthbox/app/boot_poster.bmp` и место полосы загрузки в `boot_poster.json` (нужны Playwright и Pillow) |
 | `tools-dev/make_art.py` | фон темы и загрузочные экраны |
 | `tools-dev/screenshots.py` | скриншоты окон в `docs/images` |
 
