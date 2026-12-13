@@ -41,6 +41,7 @@ ACID = (198, 255, 0)
 DIM = (96, 100, 90)
 GRID = (40, 43, 37)
 ALERT = (255, 72, 48)
+VERSION = "1.3.1"
 PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX"]
 KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE = 4, 3, 1, 5
 # master effects, in the engine's order: name, knob 1, knob 2 (SP-404 style bus effect)
@@ -400,6 +401,7 @@ class App:
         for name, num in self.cfg.get("pads", {}).items():
             if name in PAD_ORDER:
                 self.pad_by_button[int(num)] = PAD_ORDER.index(name)
+        step("synthbox %s, python %s" % (VERSION, platform.python_version()))
         step("loading samples")
         sounds, self.names = ([], []) if learn else load_sounds()
         step("samples loaded: %d" % sum(1 for x in sounds if x is not None))
@@ -1550,6 +1552,7 @@ class App:
         if self.engine is None:
             self.text("FX NEEDS THE C ENGINE", x0, 100, ALERT, 2)
             self.text("SET ENGINE C IN SETTINGS.JSON", x0, 124, DIM, 2)
+            self.flush_and_present()
             return
         if self.fx:
             code = "FX%02d/B%d" % (self.fx, self.bank + 1)
@@ -1590,6 +1593,7 @@ class App:
             self.fill(x0, sy + sh // 2, W - 16 - x0, 1, DIM)
         pads = "PADS YXAB PLAY BANK %d" % (self.bank + 1)
         self.text(pads, x0, sy + sh + 14, DIM, 2)
+        self.flush_and_present()
 
     def draw_keys(self):
         self.chrome("DPAD+YXAB NOTES  L2 R2 OCTAVE  L1 R1 PAGE")

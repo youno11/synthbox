@@ -6,6 +6,7 @@ printf "\033c" > /dev/tty1 2>/dev/null
 exec > >(tee -a /roms/synthbox/log.txt > /dev/tty1) 2>&1
 echo "== $(basename "$0") $(date) =="
 OUT=/roms/synthbox/report.txt
+TMP=/roms/synthbox/report.txt.part
 mkdir -p /roms/synthbox
 {
   echo "date: $(date)"
@@ -41,6 +42,8 @@ mkdir -p /roms/synthbox
   echo "otg mode files:"; find /sys/devices/platform -maxdepth 3 -iname '*otg*' 2>/dev/null | head
   echo "lsusb:"; lsusb 2>&1 | head
   echo "kernel log (usb/otg/gadget):"; sudo dmesg 2>/dev/null | grep -iE 'dwc2|dwc3|otg|gadget|udc' | tail -25
-} > "$OUT" 2>&1
+} > "$TMP" 2>&1
+mv -f "$TMP" "$OUT"
+sync    # write it to the card now, so a hard power-off cannot leave it empty
 echo "Report saved to the synthbox folder on the ROMS card (report.txt)."
 sleep 8

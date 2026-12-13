@@ -310,6 +310,25 @@ class Controls(unittest.TestCase):
         app.close()
 
 
+    def test_every_page_is_shown_and_then_rests(self):
+        """the main loop must present each page and stop redrawing when nothing changes"""
+        h.fresh_card()
+        for page in range(len(sb.PAGES)):
+            app = sb.App(h.sdl(), False)
+            seen = {}
+
+            def go(a, p=page):
+                a.page = p
+                a.dirty = True
+
+            def look(a):
+                seen["dirty"] = a.dirty
+                seen["px"] = h.frame_rgb(a)[2]
+            h.run_script(app, {1: go, 30: look}, 31, delay_ms=5)    # run() closes the app at the end
+            self.assertFalse(seen["dirty"], "page %s keeps redrawing" % sb.PAGES[page])
+            self.assertGreater(len(set(seen["px"][::997])), 3, "page %s was never shown" % sb.PAGES[page])
+
+
 class Learning(unittest.TestCase):
     def test_first_start_learns_all_buttons(self):
         h.fresh_card(buttons=None)
