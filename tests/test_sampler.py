@@ -33,6 +33,68 @@ def read_raw(path):
     return a
 
 
+class EngineCore(unittest.TestCase):
+    """the C engine on its own, driven directly without SDL"""
+    @classmethod
+    def setUpClass(cls):
+        import ctypes, math
+        cls.ct, cls.math = ctypes, math
+        lib = sb.load_engine()
+        if lib is None:
+            raise unittest.SkipTest("C engine not built for this machine")
+        cls.lib = lib
+
+    def tone(self, f, sec=1.0):
+        n = int(sb.RATE * sec)
+        return (self.ct.c_int16 * n)(*[int(9000 * self.math.sin(2 * self.math.pi * f * k / sb.RATE)) for k in range(n)])
+
+    def render(self, n):
+        out = (self.ct.c_uint8 * (n * 2))()
+        self.lib.sb_callback(None, out, n * 2)
+        return array.array("h", bytes(out))
+
+    def freq(self, a):
+        z = [k for k in range(1, len(a)) if a[k - 1] < 0 <= a[k]]
+        return sb.RATE * (len(z) - 1) / (z[-1] - z[0])
+
+    def test_detects_the_note_of_a_tone(self):
+        for f in (65.41, 220.0, 440.0):
+            buf = self.tone(f)
+            self.lib.sb_load(0, buf, len(buf))
+            period = self.lib.sb_detect_period(0) / 100.0
+            self.assertAlmostEqual(sb.RATE / period, f, delta=f * 0.003)
+
+    def test_noise_has_no_note(self):
+        import random
+        rnd = random.Random(1)
+        buf = (self.ct.c_int16 * sb.RATE)(*[rnd.randint(-10000, 10000) for _ in range(sb.RATE)])
+        self.lib.sb_load(0, buf, len(buf))
+        self.assertEqual(self.lib.sb_detect_period(0), 0)
+
+    def test_pitched_playback_hits_the_right_frequency(self):
+        buf = self.tone(220.0)
+        self.lib.sb_load(2, buf, len(buf))
+        self.lib.sb_set_volume(256)
+        for semis in (0, 7, 12, -12):
+            self.lib.sb_stop_all()
+            self.lib.sb_trigger_rate(2, int(65536 * 2 ** (semis / 12.0)))
+            got = self.freq(self.render(4096)[200:])
+            self.assertAlmostEqual(got, 220.0 * 2 ** (semis / 12.0), delta=0.5)
+        self.lib.sb_stop_all()
+
+    def test_metronome_is_heard_on_time_but_not_recorded(self):
+        self.lib.sb_stop_all()
+        rec = (self.ct.c_int16 * sb.RATE)()
+        self.lib.sb_rec_start(rec, sb.RATE)
+        self.lib.sb_metro(1, 120)
+        out = self.render(sb.RATE)
+        self.lib.sb_metro(0, 120)
+        self.lib.sb_rec_stop()
+        starts = [k for k in range(1, len(out)) if abs(out[k]) > 2000 and all(abs(x) < 2000 for x in out[max(0, k - 300):k])]
+        self.assertEqual(starts, [1, sb.RATE // 2 + 1])
+        self.assertEqual(max(abs(x) for x in rec), 0, "the click must not be recorded")
+
+
 class SelfTest(unittest.TestCase):
     def test_selftest_finds_sdl2(self):
         out = subprocess.run([sys.executable, os.path.join(h.APP, "synthbox_sampler.py"), "--selftest"],
@@ -118,7 +180,7 @@ class Controls(unittest.TestCase):
         script = {
             2: lambda a: (h.hat(sb.HAT_RIGHT), h.hat(sb.HAT_DOWN)),
             4: lambda a: seen.update(cursor=(a.bank, a.row)),
-            5: lambda a: (h.button(5), h.button(5), h.button(5)),       # R1 x3 -> REC page
+            5: lambda a: (h.button(5), h.button(5), h.button(5)),       # R1 x3 -> REC page (index 3)
             7: lambda a: seen.update(page=a.page),
             8: lambda a: (h.button(8), h.button(6), h.button(6)),       # R2 up, L2 down twice
             10: lambda a: seen.update(volume=a.volume),
@@ -210,6 +272,188 @@ class Learning(unittest.TestCase):
             saved = json.load(f)
         self.assertEqual((saved["left"], saved["right"], saved["up"], saved["down"]), ("a6-", "a6+", "a7-", "a7+"))
         app.close()
+
+
+class Trimming(unittest.TestCase):
+    def test_dpad_on_wave_page_trims_and_survives_restart(self):
+        card = h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = 1
+        app.selected = 6                      # 07 808 SLIDE, 1.4 s
+        full = len(app.sounds[6]) // 2
+        cursor = (app.bank, app.row)
+        for _ in range(10):
+            app.move(1, 0)                    # start +50 ms
+        for _ in range(4):
+            app.move(0, 1)                    # down: end -20 ms
+        self.assertEqual((app.bank, app.row), cursor, "D-pad must not move the cursor on WAVE")
+        a, b = app.trim_of(6)
+        self.assertEqual(a, 10 * (sb.RATE // 200))
+        self.assertEqual(b, full - 4 * (sb.RATE // 200))
+        self.assertEqual(len(app.play[6]) // 2, b - a)
+        app.close()                           # saves trims.json
+        with open(os.path.join(card, "trims.json")) as f:
+            self.assertEqual(json.load(f), {"07_808_slide.wav": [a, b]})
+        app2 = sb.App(h.sdl(), False)
+        self.assertEqual(app2.trim_of(6), (a, b))
+        app2.close()
+
+    def test_engine_plays_exactly_the_kept_part(self):
+        card = h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = 1
+        app.selected = 0
+        app.volume = 1.0
+        app.apply_volume()
+        for _ in range(20):
+            app.move(1, 0)                    # cut the first 100 ms of the kick
+        a, b = app.trim_of(0)
+        app.trigger(0)
+        time.sleep(0.6)
+        app.close()
+        raw = read_raw(os.path.join(card, "audio_out.raw"))
+        src = array.array("h")
+        src.frombytes(app.sounds[0][a * 2:b * 2])
+        first = next(k for k, v in enumerate(raw) if v != 0)
+        body = range(sb.FADE, min(len(src), len(raw) - first) - sb.FADE)
+        best = min(max(abs(raw[st + k] - src[k]) for k in body) for st in range(max(0, first - 4), first + 5))
+        self.assertEqual(best, 0, "played audio is not the trimmed part")
+
+    def test_holding_dpad_repeats_and_speeds_up(self):
+        h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = 1
+        app.selected = 16                     # 17 WARM PAD, long
+        script = {3: lambda a: h.push(sb.SDL_JOYHATMOTION, b13=sb.HAT_RIGHT), 150: lambda a: h.push(sb.SDL_JOYHATMOTION, b13=0)}
+        h.run_script(app, script, 170)
+        a, _ = app.trim_of(16)
+        steps_slow = a // (sb.RATE // 200)
+        self.assertGreater(steps_slow, 20, "holding the D-pad should keep moving the marker")
+        app.close()
+
+    def test_list_marks_trimmed_samples(self):
+        h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = 1
+        app.selected = 2
+        app.move(1, 0)
+        app.page = 2
+        app.draw()
+        app.close()
+        self.assertIn(2, app.trims)
+
+
+class Keys(unittest.TestCase):
+    def test_buttons_play_the_c_major_scale_from_the_detected_root(self):
+        h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = sb.KEYS_PAGE
+        app.selected = 7                                  # 08 808 PUNCH, detected as F2
+        root = app.root_of(7)
+        self.assertEqual(app.note_name(root), "F2")
+        calls = []
+        real = app.engine.sb_trigger_rate
+        app.engine.sb_trigger_rate = lambda slot, step: (calls.append((slot, step)), real(slot, step))
+        cursor = (app.bank, app.row)
+        for dx, dy in ((-1, 0), (0, 1), (1, 0), (0, -1)):
+            app.move(dx, dy)
+        for pad in (0, 3, 2, 1):                           # Y B A X
+            app.trigger(pad)
+        self.assertEqual((app.bank, app.row), cursor, "D-pad must not move the cursor on KEYS")
+        notes = [root + 12 * self.log2(step / 65536.0) for _, step in calls]
+        self.assertEqual([round(n) for n in notes], [60, 62, 64, 65, 67, 69, 71, 72])
+        app.on_button(8)                                   # R2: octave up
+        app.move(-1, 0)
+        self.assertEqual(app.last_note, 72)
+        self.assertAlmostEqual(app.volume, 0.8, msg="R2 on KEYS changes the octave, not the volume")
+        app.page = sb.KEYS_PAGE
+        app.draw()
+        app.close()
+
+    @staticmethod
+    def log2(x):
+        import math
+        return math.log2(x)
+
+    def test_drums_play_as_if_their_root_were_c4(self):
+        h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = sb.KEYS_PAGE
+        app.selected = 0                                   # kick: no pitch
+        self.assertIsNone(app.root_of(0))
+        steps = []
+        app.engine.sb_trigger_rate = lambda slot, step: steps.append(step)
+        app.move(-1, 0)                                    # C4
+        app.trigger(1)                                     # X: C5
+        self.assertEqual(steps, [65536, 131072])
+        app.close()
+
+    def test_python_mixer_plays_notes_too(self):
+        h.fresh_card(engine="python")
+        app = sb.App(h.sdl(), False)
+        app.page = sb.KEYS_PAGE
+        app.selected = 7
+        app.trigger(1)                                     # X: top C, faster than the source
+        self.assertEqual(len(app.voices), 1)
+        self.assertLess(len(app.voices[0][0]), len(app.play[7]))
+        app.close()
+
+
+class Metronome(unittest.TestCase):
+    def test_rec_page_controls_and_saved_tempo(self):
+        card = h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = sb.REC_PAGE
+        app.move(0, -1)                                    # up: on
+        self.assertTrue(app.metro_on)
+        for _ in range(5):
+            app.move(1, 0)                                 # right: +1 bpm
+        app.move(-1, 0)
+        self.assertEqual(app.bpm, 124)
+        app.move(0, -1)                                    # up: off
+        self.assertFalse(app.metro_on)
+        app.close()
+        with open(os.path.join(card, "state.json")) as f:
+            self.assertEqual(json.load(f)["bpm"], 124)
+        app2 = sb.App(h.sdl(), False)
+        self.assertEqual(app2.bpm, 124)
+        app2.close()
+
+    def test_tap_tempo(self):
+        h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = sb.REC_PAGE
+        t = {"now": 10000}
+        app.sdl = type("FakeTicks", (), {})()
+        real = h.sdl()
+        for name in ("SDL_LockAudioDevice", "SDL_UnlockAudioDevice", "SDL_Quit", "SDL_CloseAudioDevice"):
+            setattr(app.sdl, name, getattr(real, name))
+        app.sdl.SDL_GetTicks = lambda: t["now"]
+        for _ in range(4):
+            app.move(0, 1)                                 # down: tap
+            t["now"] += 500                                # every half second = 120 bpm
+        self.assertEqual(app.bpm, 120)
+        app.sdl = real
+        app.close()
+
+    def test_python_mixer_clicks_are_not_recorded(self):
+        card = h.fresh_card(engine="python")
+        app = sb.App(h.sdl(), False)
+        app.set_metro(on=True, bpm=120)
+        app.start_rec()
+        for _ in range(80):
+            app.pump_audio()
+            time.sleep(0.01)
+        app.stop_rec()
+        if app.saver:
+            app.saver.join(10)
+        app.close()
+        out = read_raw(os.path.join(card, "audio_out.raw"))
+        self.assertGreater(max(abs(x) for x in out), 2000, "click not heard")
+        with wave.open(os.path.join(card, "recordings", "rec_0001.wav")) as w:
+            rec = array.array("h")
+            rec.frombytes(w.readframes(w.getnframes()))
+        self.assertEqual(max(abs(x) for x in rec), 0, "click got into the recording")
 
 
 class MenuEntry(unittest.TestCase):

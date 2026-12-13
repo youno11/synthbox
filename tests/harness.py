@@ -41,6 +41,9 @@ def fresh_card(buttons=FULL_BUTTONS, engine="c"):
         with open(sb.CARD_BUTTONS, "w") as f:
             json.dump(buttons, f)
     sb.REC_DIRS = [os.path.join(card, "recordings")]
+    sb.TRIM_FILES = [os.path.join(card, "trims.json")]
+    sb.STATE_FILES = [os.path.join(card, "state.json")]
+    sb.SAMPLE_DIRS = [os.path.join(ROOT, "card", "synthbox", "samples")]
     sb.load_settings = lambda: {"engine": engine, "latency": 256, "buffer": 1536}
     os.environ["SDL_DISKAUDIOFILE"] = os.path.join(card, "audio_out.raw")
     return card

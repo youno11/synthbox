@@ -34,12 +34,19 @@ script = {
     2: lambda a: (h.hat(sb.HAT_RIGHT),),
     4: lambda a: (h.button(3), h.button(1)),
     6: snap("screen-pads"),
-    8: page(1), 9: lambda a: h.button(1), 20: snap("screen-wave"),
+    8: page(1), 9: lambda a: h.button(1),
+    10: lambda a: ([a.nudge_trim(1, 0, fast=True) for _ in range(5)], [a.nudge_trim(0, 1, fast=True) for _ in range(8)]),
+    11: lambda a: h.button(1), 16: snap("screen-wave"),
     22: page(2), 24: snap("screen-list"),
     26: page(3), 28: lambda a: h.button(10), 30: lambda a: h.button(3), 90: snap("screen-rec"),
-    92: lambda a: h.button(10), 110: lambda a: a.saver and a.saver.join(10), 112: lambda a: h.button(9),
+    92: lambda a: h.button(10), 110: lambda a: a.saver and a.saver.join(10),
+    112: lambda a: (setattr(a, "selected", 7), page(4)(a), a.set_metro(on=True, bpm=96)),
+    114: lambda a: (a.move(-1, 0), a.trigger(0), a.move(1, 0)),
+    118: snap("screen-keys"),
+    120: page(3), 150: snap("screen-rec-metro"),
+    152: lambda a: h.button(9),
 }
-h.run_script(app, script, 300)
+h.run_script(app, script, 400)
 for name, im in shots.items():
     im.save(os.path.join(OUT, name + ".png"))
     print("saved docs/images/%s.png" % name)

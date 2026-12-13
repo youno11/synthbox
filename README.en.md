@@ -9,7 +9,10 @@ A sampler for ArkOS handhelds (R36S and its clones, RK3326). 24 pads in 6 banks,
 ## Features
 
 - **24 pads, 6 banks.** Y, X, A, B play the four pads of the selected bank; the D-pad moves a cursor over the grid.
-- **Four pages:** PADS (grid), WAVE (waveform and scope), LIST (all samples and status), REC (recorder).
+- **Five pages:** PADS (grid), WAVE (waveform, trimming), LIST (all samples and status), REC (recorder and metronome), KEYS (piano).
+- **Piano (KEYS page).** Any pad plays the notes of a scale; the keyboard shows the sounding notes and the engine detects the sample's own note.
+- **Metronome** with tap tempo; you hear it, the recording doesn't.
+- **Trim samples on the console.** On the WAVE page the D-pad moves the start and end; the WAV files are not changed.
 - **Recording to the card.** SELECT starts and stops a take; each take is saved as a WAV file in `synthbox/recordings`.
 - **Low latency.** The mixer is written in C and runs in SDL's audio thread, apart from Python and the screen. If it cannot load, the sampler falls back to a Python mixer.
 - **Own icon in the ArkOS menu**, and optionally boot straight into the sampler.
@@ -31,9 +34,12 @@ A sampler for ArkOS handhelds (R36S and its clones, RK3326). 24 pads in 6 banks,
 | Y, X, A, B | play the pads of the selected bank |
 | D-pad left / right | bank |
 | D-pad up / down | row (which pad the WAVE page shows) |
+| D-pad on the WAVE page | trim: left/right start, up/down end |
 | L1 / R1 | previous / next page |
 | L2 / R2 | volume down / up |
 | SELECT | record: start / stop |
+| D-pad and Y B A X on KEYS | scale notes, L2/R2 octave |
+| D-pad on REC | metronome: up on/off, left/right tempo, down tap |
 | START | quit to the menu |
 
 The detailed guides in `docs/` are in Russian. The code comments and the in-app text are in English.
@@ -42,7 +48,7 @@ The detailed guides in `docs/` are in Russian. The code comments and the in-app 
 
 ```
 bash engine/build.sh                          # build the C engine (needs: pip install ziglang)
-python3 -m unittest discover -s tests -v      # 17 tests, desktop Linux with libSDL2
+python3 -m unittest discover -s tests -v      # 31 tests, desktop Linux with libSDL2
 bash scripts/package.sh                       # dist/synthbox-pack.zip
 ```
 

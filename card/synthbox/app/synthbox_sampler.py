@@ -41,7 +41,11 @@ ACID = (198, 255, 0)
 DIM = (96, 100, 90)
 GRID = (40, 43, 37)
 ALERT = (255, 72, 48)
-PAGES = ["PADS", "WAVE", "LIST", "REC"]
+PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS"]
+KEYS_PAGE, REC_PAGE, WAVE_PAGE = 4, 3, 1
+SCALE = [0, 2, 4, 5, 7, 9, 11, 12]              # C major, eight notes up to the next C
+NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+STATE_FILES = ["/roms/synthbox/state.json"]
 MAX_REC_SEC = 600
 REC_DIRS = ["/roms/synthbox/recordings", os.path.expanduser("~/synthbox/recordings")]
 K_R = 114
@@ -92,6 +96,8 @@ HAT_UP, HAT_RIGHT, HAT_DOWN, HAT_LEFT = 0x01, 0x02, 0x04, 0x08
 K_DOWN, K_UP = 0x40000051, 0x40000052
 
 FONT = {
+    "*": "#.#.#.#.#......",
+    "<": "..#.#.#...#...#", ">": "#...#...#.#.#..", "^": ".#.#.#.........", "+": "....#.###.#....",
     'A': ".#.#.#####.##.#", 'B': "##.#.###.#.###.", 'C': ".###..#..#...##",
     'D': "##.#.##.##.###.", 'E': "####..##.#..###", 'F': "####..##.#..#..",
     'G': ".###..#.##.#.##", 'H': "#.##.#####.##.#", 'I': "###.#..#..#.###",
@@ -232,7 +238,7 @@ def load_engine():
     if lib is None:
         return None
     try:
-        if lib.sb_version() != 2:
+        if lib.sb_version() != 3:
             return None
     except AttributeError:
         return None
@@ -251,6 +257,14 @@ def load_engine():
     lib.sb_scope.restype = ctypes.c_int
     lib.sb_callbacks.restype = ctypes.c_uint
     lib.sb_rec_start.argtypes = [i16p, ctypes.c_int]
+    lib.sb_trigger_rate.argtypes = [ctypes.c_int, ctypes.c_uint]
+    lib.sb_trigger_rate.restype = None
+    lib.sb_detect_period.argtypes = [ctypes.c_int]
+    lib.sb_detect_period.restype = ctypes.c_int
+    lib.sb_metro.argtypes = [ctypes.c_int, ctypes.c_int]
+    lib.sb_metro.restype = None
+    lib.sb_metro_beat.argtypes = []
+    lib.sb_metro_beat.restype = ctypes.c_int
     lib.sb_rec_start.restype = None
     for f in ("sb_rec_stop", "sb_rec_len", "sb_rec_on", "sb_peak"):
         getattr(lib, f).argtypes = []
@@ -326,8 +340,16 @@ def read_wav(path):
     return data
 
 
+LOADED_FILES = []
+SAMPLE_DIRS = [os.path.expanduser("~/synthbox/samples"), "/roms/synthbox/samples"]
+TRIM_FILES = ["/roms/synthbox/trims.json"]
+MIN_TRIM = RATE // 20          # shortest allowed sample: 50 ms
+FADE = 64                      # samples of fade at trimmed edges, avoids clicks
+
+
 def load_sounds():
-    for d in (os.path.expanduser("~/synthbox/samples"), "/roms/synthbox/samples"):
+    del LOADED_FILES[:]
+    for d in SAMPLE_DIRS:
         if os.path.isdir(d):
             files = sorted(f for f in os.listdir(d) if f.lower().endswith(".wav"))
             if files:
@@ -338,6 +360,7 @@ def load_sounds():
                     except (OSError, wave.Error, EOFError):
                         out.append(None)
                     names.append(clean_name(name))
+                    LOADED_FILES.append(name)
                 out += [None] * (BANKS * PADS - len(out))
                 names += ["EMPTY"] * (BANKS * PADS - len(names))
                 return out, names
@@ -374,6 +397,29 @@ class App:
                 snd = array.array("h", snd)
                 snd.byteswap()
             self.sounds.append(snd.tobytes())
+        self.files = list(LOADED_FILES) + [None] * (BANKS * PADS - len(LOADED_FILES))
+        self.trims = {}
+        self.load_trims()
+        self.play = [self.build_play(k) for k in range(len(self.sounds))]
+        self.held_dir = None
+        self.held_t0 = 0
+        self.held_last = 0
+        self.trims_changed = 0
+        self.octave = 0
+        self.sounding = []          # (midi note, ticks when it ends)
+        self.last_note = None
+        self.root_cache = {}
+        self.metro_on = False
+        self.bpm = 120
+        self.taps = []
+        self.metro_beat_seen = 0
+        self.metro_beat_seen_ui = 0
+        self.beat_t = -1000
+        self.beat_accent = False
+        self.metro_clock = 0        # python mixer only
+        self.click = None
+        self.state_changed = 0
+        self.load_state()
         settings = load_settings()
         try:
             self.queue_bytes = max(256, min(8192, int(settings.get("buffer", QUEUE_TARGET)))) * 2
@@ -486,11 +532,9 @@ class App:
             self.dev = sdl.SDL_OpenAudioDevice(None, 0, ctypes.byref(want), ctypes.byref(have), 0)
             if self.dev:
                 self.engine = engine
-                for k, data in enumerate(self.sounds):
-                    if data:
-                        buf = (ctypes.c_int16 * (len(data) // 2)).from_buffer_copy(data)
-                        self.engine_bufs.append(buf)
-                        engine.sb_load(k, buf, len(buf))
+                self.engine_bufs = {}
+                for k in range(len(self.play)):
+                    self.engine_load(k)
                 engine.sb_set_volume(int(self.volume * 256))
                 sdl.SDL_PauseAudioDevice(self.dev, 0)
         if self.engine is not None:
@@ -505,12 +549,15 @@ class App:
 
     # audio
     def trigger(self, pad):
+        if self.page == KEYS_PAGE and not self.learn:
+            self.play_note({0: 4, 3: 5, 2: 6, 1: 7}[pad])
+            return
         idx = self.bank * PADS + pad
         self.flash[idx] = 3
         self.row = pad
         self.selected = idx
         self.dirty = True
-        data = self.sounds[idx] if idx < len(self.sounds) else None
+        data = self.play[idx] if idx < len(self.play) else None
         if data is None or not self.dev:
             return
         if self.engine is not None:
@@ -569,9 +616,148 @@ class App:
                     self.rec_samples += len(buf) // 2
                 else:
                     self.stop_rec()
+            buf = self.add_clicks(buf)
             self.sdl.SDL_QueueAudio(self.dev, buf, len(buf))
 
+    # piano
+    def root_of(self, idx):
+        """detected MIDI note of the pad's (trimmed) sample, or None for drums and noise"""
+        if idx in self.root_cache:
+            return self.root_cache[idx]
+        root = None
+        if self.engine is not None and idx < len(self.play) and self.play[idx]:
+            period = self.engine.sb_detect_period(idx) / 100.0
+            if period > 0:
+                root = 69 + 12 * math.log2(RATE / period / 440.0)
+        self.root_cache[idx] = root
+        return root
+
+    @staticmethod
+    def note_name(midi):
+        m = int(round(midi))
+        return "%s%d" % (NOTE_NAMES[m % 12], m // 12 - 1)
+
+    def play_note(self, degree):
+        idx = self.selected
+        data = self.play[idx] if idx < len(self.play) else None
+        midi = 60 + 12 * self.octave + SCALE[degree]
+        self.last_note = midi
+        self.dirty = True
+        now = self.sdl.SDL_GetTicks()
+        if not data or not self.dev:
+            self.sounding.append((midi, now + 150))
+            return
+        root = self.root_of(idx)
+        rate = 2 ** ((midi - (root if root is not None else 60.0)) / 12.0)
+        rate = max(1 / 64.0, min(16.0, rate))
+        self.sounding.append((midi, now + int(len(data) / 2 / RATE / rate * 1000)))
+        self.sounding = self.sounding[-16:]
+        if self.engine is not None:
+            self.sdl.SDL_LockAudioDevice(self.dev)
+            self.engine.sb_trigger_rate(idx, int(65536 * rate))
+            self.sdl.SDL_UnlockAudioDevice(self.dev)
+        elif audioop is not None:
+            pitched = audioop.ratecv(data, 2, 1, max(1, int(RATE * rate)), RATE, None)[0]
+            self.voices.append([pitched, 0])
+            if len(self.voices) > MAX_VOICES:
+                self.voices.pop(0)
+
+    # metronome
+    def state_path(self):
+        for p in STATE_FILES:
+            if os.path.isdir(os.path.dirname(p)):
+                return p
+        return os.path.join(HERE, "state.json")
+
+    def load_state(self):
+        try:
+            with open(self.state_path()) as f:
+                st = json.load(f)
+            self.bpm = max(30, min(300, int(st.get("bpm", 120))))
+        except (OSError, ValueError, TypeError):
+            pass
+
+    def save_state(self):
+        try:
+            tmp = self.state_path() + ".part"
+            with open(tmp, "w") as f:
+                json.dump({"bpm": self.bpm}, f)
+            os.replace(tmp, self.state_path())
+        except OSError as e:
+            step("state not saved: %s" % e)
+
+    def set_metro(self, on=None, bpm=None):
+        if on is not None:
+            self.metro_on = on
+            if on:
+                self.metro_clock = 0
+                self.metro_beat_seen = 0
+        if bpm is not None:
+            self.bpm = max(30, min(300, int(bpm)))
+            self.state_changed = self.sdl.SDL_GetTicks()
+        if self.engine is not None:
+            self.engine.sb_metro(1 if self.metro_on else 0, self.bpm)
+        self.dirty = True
+
+    def tap_tempo(self):
+        now = self.sdl.SDL_GetTicks()
+        self.taps = [t for t in self.taps if now - t < 2500] + [now]
+        if len(self.taps) >= 2:
+            gaps = [self.taps[k + 1] - self.taps[k] for k in range(max(0, len(self.taps) - 5), len(self.taps) - 1)]
+            self.set_metro(bpm=round(60000.0 / (sum(gaps) / len(gaps))))
+        self.dirty = True
+
+    def make_click(self, accent):
+        freq = 1760 if accent else 1320
+        n = RATE * 30 // 1000
+        amp = 9 if accent else 6
+        return array.array("h", (int(32767 * math.sin(2 * math.pi * freq * k / RATE) * (1 - k / n) * amp / 16) for k in range(n)))
+
+    def add_clicks(self, buf):
+        """python mixer: put metronome clicks into an output chunk (after it was recorded)"""
+        if not self.metro_on:
+            return buf
+        out = array.array("h")
+        out.frombytes(buf)
+        period = RATE * 60 // self.bpm
+        for k in range(len(out)):
+            if self.metro_clock % period == 0:
+                self.click = [self.make_click(self.metro_beat_seen % 4 == 0), 0]
+                self.metro_beat_seen += 1
+            self.metro_clock += 1
+            if self.click is not None:
+                c, pos = self.click
+                out[k] = max(-32768, min(32767, out[k] + c[pos]))
+                pos += 1
+                self.click = None if pos >= len(c) else [c, pos]
+        return out.tobytes()
+
+    def metro_beat(self):
+        if self.engine is not None:
+            return self.engine.sb_metro_beat()
+        return self.metro_beat_seen
+
     def move(self, dx, dy):
+        if self.page == KEYS_PAGE and not self.learn:
+            degree = {(-1, 0): 0, (0, 1): 1, (1, 0): 2, (0, -1): 3}.get((dx, dy))
+            if degree is not None:
+                self.play_note(degree)
+            return
+        if self.page == REC_PAGE and not self.learn:
+            if dy < 0:
+                self.set_metro(on=not self.metro_on)
+            elif dy > 0:
+                self.tap_tempo()
+            elif dx:
+                self.set_metro(bpm=self.bpm + dx)
+                now = self.sdl.SDL_GetTicks()
+                self.held_dir, self.held_t0, self.held_last = (dx, 0), now, now
+            return
+        if self.page == 1 and not self.learn:
+            self.nudge_trim(dx, dy)
+            now = self.sdl.SDL_GetTicks()
+            self.held_dir, self.held_t0, self.held_last = (dx, dy), now, now
+            return
         self.bank = (self.bank + dx) % BANKS
         self.row = (self.row + dy) % PADS
         self.selected = self.bank * PADS + self.row
@@ -696,17 +882,131 @@ class App:
         return bool(self.voices)
 
     def play_fraction(self, idx):
-        """0..1 position of the newest voice of this pad, or None"""
+        """0..1 position of the newest voice of this pad within the whole sample, or None"""
         data = self.sounds[idx] if idx < len(self.sounds) else None
         if not data:
             return None
+        full = len(data) // 2
+        t0, _ = self.trim_of(idx)
         if self.engine is not None:
             pos = self.engine.sb_voice_pos(idx)
-            return None if pos < 0 else min(1.0, pos * 2 / len(data))
+            return None if pos < 0 else min(1.0, (t0 + pos) / full)
         for v in self.voices:
-            if v[0] is data:
-                return min(1.0, v[1] / len(data))
+            if v[0] is self.play[idx]:
+                return min(1.0, (t0 + v[1] // 2) / full)
         return None
+
+    # trimming
+    def trim_key(self, idx):
+        f = self.files[idx] if idx < len(self.files) else None
+        return f if f else "builtin_%02d" % (idx + 1)
+
+    def trim_path(self):
+        for p in TRIM_FILES:
+            if os.path.isdir(os.path.dirname(p)):
+                return p
+        return os.path.join(HERE, "trims.json")
+
+    def load_trims(self):
+        try:
+            with open(self.trim_path()) as f:
+                saved = json.load(f)
+        except (OSError, ValueError):
+            saved = {}
+        for k, data in enumerate(self.sounds):
+            t = saved.get(self.trim_key(k)) if data else None
+            if isinstance(t, list) and len(t) == 2:
+                n = len(data) // 2
+                a, b = max(0, int(t[0])), min(n, int(t[1]))
+                if b - a >= MIN_TRIM:
+                    self.trims[k] = [a, b]
+
+    def save_trims(self):
+        try:
+            with open(self.trim_path()) as f:
+                saved = json.load(f)
+        except (OSError, ValueError):
+            saved = {}
+        for k, data in enumerate(self.sounds):
+            if not data:
+                continue
+            a, b = self.trim_of(k)
+            if a == 0 and b == len(data) // 2:
+                saved.pop(self.trim_key(k), None)
+            else:
+                saved[self.trim_key(k)] = [a, b]
+        try:
+            tmp = self.trim_path() + ".part"
+            with open(tmp, "w") as f:
+                json.dump(saved, f, indent=1, sort_keys=True)
+            os.replace(tmp, self.trim_path())
+            step("trims saved")
+        except OSError as e:
+            step("trims not saved: %s" % e)
+
+    def trim_of(self, idx):
+        data = self.sounds[idx] if idx < len(self.sounds) else None
+        if not data:
+            return 0, 0
+        return tuple(self.trims.get(idx, (0, len(data) // 2)))
+
+    def build_play(self, idx):
+        """the bytes that actually play: the trimmed part with short fades at cut edges"""
+        data = self.sounds[idx] if idx < len(self.sounds) else None
+        if not data:
+            return None
+        a, b = self.trim_of(idx)
+        if a == 0 and b == len(data) // 2:
+            return data
+        seg = array.array("h")
+        seg.frombytes(data[a * 2:b * 2])
+        n = len(seg)
+        f = min(FADE, n // 4)
+        if a > 0:
+            for k in range(f):
+                seg[k] = seg[k] * k // f
+        if b < len(data) // 2:
+            for k in range(f):
+                seg[n - 1 - k] = seg[n - 1 - k] * k // f
+        return seg.tobytes()
+
+    def engine_load(self, idx):
+        if self.engine is None:
+            return
+        data = self.play[idx] if idx < len(self.play) else None
+        buf = (ctypes.c_int16 * (len(data) // 2)).from_buffer_copy(data) if data else None
+        self.sdl.SDL_LockAudioDevice(self.dev)
+        if buf is not None:
+            self.engine.sb_load(idx, buf, len(buf))
+        else:
+            self.engine.sb_load(idx, None, 0)
+        self.sdl.SDL_UnlockAudioDevice(self.dev)
+        self.engine_bufs[idx] = buf  # keep it alive while the engine points at it
+
+    def nudge_trim(self, dx, dy, fast=False):
+        """D-pad on the WAVE page: left/right move the start, up/down move the end"""
+        idx = self.selected
+        data = self.sounds[idx] if idx < len(self.sounds) else None
+        if not data:
+            return
+        n = len(data) // 2
+        a, b = self.trim_of(idx)
+        stp = (RATE // 40) if fast else (RATE // 200)   # 25 ms or 5 ms
+        if dx:
+            a = max(0, min(b - MIN_TRIM, a + dx * stp))
+        if dy:
+            b = max(a + MIN_TRIM, min(n, b - dy * stp))   # up = longer, down = shorter
+        if a == 0 and b == n:
+            self.trims.pop(idx, None)
+        else:
+            self.trims[idx] = [a, b]
+        old = self.play[idx]
+        self.root_cache.pop(idx, None)
+        self.play[idx] = self.build_play(idx)
+        self.voices = [v for v in self.voices if v[0] is not old]
+        self.engine_load(idx)
+        self.trims_changed = self.sdl.SDL_GetTicks()
+        self.dirty = True
 
     def scope_samples(self):
         if not self.is_playing():
@@ -834,6 +1134,10 @@ class App:
             self.page = (self.page - 1) % len(PAGES)
         elif b == cfg.get("r1"):
             self.page = (self.page + 1) % len(PAGES)
+        elif b == cfg.get("l2") and self.page == KEYS_PAGE:
+            self.octave = max(-2, self.octave - 1)
+        elif b == cfg.get("r2") and self.page == KEYS_PAGE:
+            self.octave = min(2, self.octave + 1)
         elif b == cfg.get("l2"):
             self.volume = max(0.0, round(self.volume - 0.1, 1))
             self.apply_volume()
@@ -865,6 +1169,8 @@ class App:
         else:
             now = prev
         self.axis_state[axis] = now
+        if now == 0 and prev != 0:
+            self.held_dir = None
         if now == prev or now == 0:
             return
         code = "a%d%s" % (axis, "+" if now > 0 else "-")
@@ -885,6 +1191,9 @@ class App:
             self.move(0, now)
 
     def on_hat(self, value):
+        if value == 0:
+            self.held_dir = None
+            return
         self.last_raw = "HAT %d" % value
         self.dirty = True
         if self.learn:
@@ -944,6 +1253,8 @@ class App:
                 self.on_button(b)
             elif etype == SDL_JOYBUTTONUP:
                 self.held.discard(raw[12])
+                if raw[12] in (self.cfg.get("left"), self.cfg.get("right"), self.cfg.get("up"), self.cfg.get("down")):
+                    self.held_dir = None
             elif etype == SDL_JOYAXISMOTION:
                 self.on_axis(raw[12], struct.unpack_from("<h", raw, 16)[0])
             elif etype == SDL_JOYHATMOTION:
@@ -1034,7 +1345,7 @@ class App:
             self.text("SAVING", 16, 10, ALERT, 2)
         else:
             self.text("SYNTHBOX/MK-I", 16, 10, INK, 2)
-        tx = 168
+        tx = 150
         for k, name in enumerate(PAGES):
             label = "%02d %s" % (k + 1, name)
             if k == self.page:
@@ -1042,7 +1353,11 @@ class App:
                 self.text(label, tx, 10, BG, 2)
             else:
                 self.text(label, tx, 10, DIM, 2)
-            tx += 92
+            tx += 76
+        if self.metro_on:
+            lit = self.sdl.SDL_GetTicks() - self.beat_t < 120
+            self.fill(530, 9, 12, 12, (ALERT if self.beat_accent else ACID) if lit else GRID)
+            self.text("%d" % self.bpm, 546, 10, INK if lit else DIM, 2)
         vol = "VOL %03d" % round(self.volume * 100)
         self.text(vol, W - 16 - self.text_w(vol, 2), 10, INK, 2)
         self.fill(16, 30, W - 32, 1, DIM)
@@ -1131,9 +1446,17 @@ class App:
         sw = bw // segs
         for k in range(int(segs * min(1.0, lv))):
             self.fill(80 + 2 + k * sw, 207, sw - 2, 12, ALERT if k >= segs * 0.9 else ACID)
-        self.text("RECORDINGS  SYNTHBOX/RECORDINGS", 16, 244, DIM, 2)
-        for k, (fname, secs, size) in enumerate(self.list_recordings()):
-            y = 266 + k * 28
+        self.text("METRO", 16, 240, DIM, 2)
+        self.text("%s  %d BPM" % ("ON" if self.metro_on else "OFF", self.bpm), 80, 240, ACID if self.metro_on else INK, 2)
+        beat = (self.metro_beat() - 1) % 4 if self.metro_on else -1
+        for k in range(4):
+            col = (ALERT if k == 0 else ACID) if k == beat else GRID
+            self.fill(260 + k * 18, 239, 12, 12, col)
+        hint = "^ ON/OFF  < > TEMPO  V TAP"
+        self.text(hint, W - 16 - self.text_w(hint, 2), 240, DIM, 2)
+        self.text("RECORDINGS  SYNTHBOX/RECORDINGS", 16, 276, DIM, 2)
+        for k, (fname, secs, size) in enumerate(self.list_recordings()[:5]):
+            y = 298 + k * 28
             if not fname:
                 self.text("NONE YET", 16, y, DIM, 2)
                 break
@@ -1142,6 +1465,69 @@ class App:
             info = "%02d:%02d  %.1f MB" % (int(secs) // 60, int(secs) % 60, size / 1e6)
             self.text(info, W - 16 - self.text_w(info, 2), y, DIM, 2)
             self.fill(16, y + 16, W - 32, 1, GRID)
+        self.flush_and_present()
+
+    def draw_keys(self):
+        self.chrome("DPAD+YXAB NOTES  L2 R2 OCTAVE  L1 R1 PAGE")
+        idx = self.selected
+        name = self.names[idx] if idx < len(self.names) else "EMPTY"
+        self.text("SOURCE", 16, 44, DIM, 2)
+        self.text(name[:24], 16, 60, INK, 3)
+        root = self.root_of(idx)
+        if root is not None:
+            cents = int(round(100 * (root - round(root))))
+            info = "ROOT %s %+d C" % (self.note_name(root), cents)
+        else:
+            info = "NO PITCH, PLAYS AS C4"
+        self.text(info, W - 16 - self.text_w(info, 2), 44, ACID if root is not None else DIM, 2)
+        octv = "OCT %+d" % self.octave
+        self.text(octv, W - 16 - self.text_w(octv, 2), 64, INK, 2)
+        now = self.sdl.SDL_GetTicks()
+        self.sounding = [(m, t) for (m, t) in self.sounding if t > now]
+        on = set(m for m, _ in self.sounding)
+        low = 48 + 12 * self.octave          # three octaves: one below the scale, the scale, one above
+        whites = [n for n in range(low, low + 37) if n % 12 in (0, 2, 4, 5, 7, 9, 11)]
+        kw = (W - 32) // len(whites)
+        kx0 = (W - kw * len(whites)) // 2
+        ky, kh = 92, 168
+        playable = {60 + 12 * self.octave + st: lab for st, lab in zip(SCALE, ["<", "V", ">", "^", "Y", "B", "A", "X"])}
+        xpos = {}
+        for k, n in enumerate(whites):
+            x = kx0 + k * kw
+            xpos[n] = x
+            self.fill(x + 1, ky, kw - 2, kh, ACID if n in on else INK)
+            if n % 12 == 0:
+                self.text("C%d" % (n // 12 - 1), x + 4, ky + kh - 16, BG, 2)
+            if n in playable:
+                self.fill(x + 2, ky + kh + 6, kw - 4, 18, ACID if n in on else GRID)
+                lab = playable[n]
+                self.text(lab, x + (kw - self.text_w(lab, 2)) // 2, ky + kh + 10, BG if n in on else INK, 2)
+        bw = kw * 6 // 10
+        for n in range(low, low + 37):
+            if n % 12 in (1, 3, 6, 8, 10) and n - 1 in xpos:
+                x = xpos[n - 1] + kw - bw // 2
+                self.fill(x, ky, bw, kh * 6 // 10, ACID if n in on else BG)
+                self.frame(x, ky, bw, kh * 6 // 10, DIM)
+        if root is not None and low <= round(root) < low + 37:
+            r = int(round(root))
+            cx = xpos[r] + kw // 2 if r in xpos else xpos.get(r - 1, kx0) + kw
+            self.fill(cx - 6, ky - 10, 12, 8, ALERT)
+        if self.last_note is not None:
+            hz = 440.0 * 2 ** ((self.last_note - 69) / 12.0)
+            self.text(self.note_name(self.last_note), 16, 300, ACID if on else INK, 10)
+            self.text("%.1f HZ" % hz, 16, 360, INK, 3)
+        else:
+            self.text("PLAY A NOTE", 16, 310, DIM, 3)
+        ox, oy, ow, oh = 260, 296, W - 16 - 260, 140
+        omid = oy + oh // 2
+        self.frame(ox, oy, ow, oh, GRID)
+        self.fill(ox + 1, omid, ow - 2, 1, GRID)
+        a = self.scope_samples()
+        if a:
+            npts = 180
+            stp = max(1, len(a) // npts)
+            pts = [(ox + 2 + k * (ow - 4) // (npts - 1), omid - a[min(len(a) - 1, k * stp)] * (oh // 2 - 4) // 32768) for k in range(npts)]
+            self.lines(pts, ACID)
         self.flush_and_present()
 
     def wave_columns(self, idx, cols):
@@ -1167,7 +1553,7 @@ class App:
         return out
 
     def draw_wave(self):
-        self.chrome("YXAB PLAY  L1 R1 PAGE  L2 R2 VOL")
+        self.chrome("DPAD L/R START  U/D END  YXAB PLAY")
         idx = self.selected
         name = self.names[idx] if idx < len(self.names) else "EMPTY"
         data = self.sounds[idx] if idx < len(self.sounds) else None
@@ -1186,10 +1572,18 @@ class App:
         raw_peak = (audioop.max(data, 2) if (data and audioop is not None) else 32767) or 32767
         zoom = min(8.0, 32767 / raw_peak)
         span = int(32768 / zoom)
+        full = len(data) // 2 if data else 1
+        t0, t1 = self.trim_of(idx)
+        c0, c1 = cols * t0 // full, cols * t1 // full
         for c, (lo, hi) in enumerate(self.wave_columns(idx, cols)):
             top = mid - hi * half // span
             bot = mid - lo * half // span
-            self.fill(bx + 2 + c, top, 1, max(1, bot - top), ACID)
+            self.fill(bx + 2 + c, top, 1, max(1, bot - top), ACID if c0 <= c < c1 else DIM)
+        if data and (t0 > 0 or t1 < full):
+            for c, label in ((c0, "S"), (min(c1, cols - 1), "E")):
+                self.fill(bx + 2 + c, by + 1, 2, bh - 2, ALERT)
+                self.fill(bx + 2 + c - (14 if label == "E" else 0), by + 1, 14, 14, ALERT)
+                self.text(label, bx + 2 + c - (11 if label == "E" else -3), by + 3, BG, 2)
         frac = self.play_fraction(idx)
         if frac is not None:
             self.fill(bx + 2 + int(cols * frac), by + 1, 2, bh - 2, INK)
@@ -1198,7 +1592,10 @@ class App:
         peak = 0
         if data:
             peak = (audioop.max(data, 2) if audioop is not None else 0) * 100 // 32768
-        stats = "LEN %04d MS  PEAK %03d%%  ZOOM X%.1f  %d HZ  MONO" % (n * 1000 // RATE, peak, zoom, RATE)
+        if data and (t0 > 0 or t1 < full):
+            stats = "TRIM %04d-%04d MS  LEN %04d MS  PEAK %03d%%" % (t0 * 1000 // RATE, t1 * 1000 // RATE, (t1 - t0) * 1000 // RATE, peak)
+        else:
+            stats = "LEN %04d MS  PEAK %03d%%  ZOOM X%.1f  UNTRIMMED" % (n * 1000 // RATE, peak, zoom)
         self.text(stats, 16, 300, INK, 2)
         self.text("OUT", 16, 330, DIM, 2)
         ox, oy, ow, oh = 16, 346, W - 32, 92
@@ -1228,7 +1625,11 @@ class App:
             color = ACID if self.flash[idx] > 0 or idx == self.selected else (INK if data else DIM)
             self.text("%02d" % (idx + 1), x + 12, y + 6, DIM, 2)
             self.text(name[:22], x + 40, y + 6, color, 2)
-            ms = "%04d" % (len(data) // 2 * 1000 // RATE) if data else "----"
+            if data:
+                a, b = self.trim_of(idx)
+                ms = ("%04d" if b - a == len(data) // 2 else "%04d*") % ((b - a) * 1000 // RATE)
+            else:
+                ms = "----"
             self.text(ms, x + 296 - self.text_w(ms, 2), y + 6, DIM, 2)
             self.fill(x + 12, y + 26, 284, 1, GRID)
         if self.engine is not None:
@@ -1265,7 +1666,8 @@ class App:
         for k, f in enumerate(self.flash):
             if f:
                 self.flash[k] = f - 1
-        self.dirty = any(self.flash) or (self.page in (1, 3) and self.is_playing())
+        self.dirty = any(self.flash) or (self.page in (1, 3, 4) and self.is_playing()) or \
+            (self.page == KEYS_PAGE and bool(self.sounding))
 
     def draw(self):
         if self.learn:
@@ -1277,7 +1679,7 @@ class App:
         elif self.page == 2:
             self.draw_list()
         else:
-            self.draw_rec()
+            self.draw_rec() if self.page == REC_PAGE else self.draw_keys()
 
     def run(self, max_frames=0, on_frame=None):
         n = 0
@@ -1292,6 +1694,29 @@ class App:
                 if playing != self.was_playing:
                     self.was_playing = playing
                     self.dirty = True
+                if self.held_dir and self.page in (WAVE_PAGE, REC_PAGE) and not self.learn:
+                    held = now - self.held_t0
+                    if held > 300 and now - self.held_last >= (50 if self.page == WAVE_PAGE else 90):
+                        self.held_last = now
+                        if self.page == WAVE_PAGE:
+                            self.nudge_trim(self.held_dir[0], self.held_dir[1], fast=held > 1200)
+                        elif self.held_dir[0]:
+                            self.set_metro(bpm=self.bpm + self.held_dir[0] * (5 if held > 1500 else 1))
+                if self.metro_on:
+                    b = self.metro_beat()
+                    if b != self.metro_beat_seen_ui:
+                        self.metro_beat_seen_ui = b
+                        self.beat_t = now
+                        self.beat_accent = (b - 1) % 4 == 0
+                        self.dirty = True
+                    elif now - self.beat_t >= 120 and now - self.beat_t < 200:
+                        self.dirty = True
+                if self.state_changed and now - self.state_changed > 800:
+                    self.state_changed = 0
+                    self.save_state()
+                if self.trims_changed and now - self.trims_changed > 800:
+                    self.trims_changed = 0
+                    self.save_trims()
                 if self.recording:
                     if self.engine is not None and not self.engine.sb_rec_on():
                         self.stop_rec()  # reached the maximum length
@@ -1322,6 +1747,12 @@ class App:
         self.close()
 
     def close(self):
+        if self.state_changed:
+            self.save_state()
+        if self.engine is not None:
+            self.engine.sb_metro(0, self.bpm)
+        if self.trims_changed:
+            self.save_trims()
         if self.recording:
             self.stop_rec()
         if self.saver is not None:
