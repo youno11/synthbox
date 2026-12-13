@@ -10,20 +10,23 @@
 @font-face{font-family:"JBM";font-weight:400;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+00B0,U+00D7}
 @font-face{font-family:"JBM";font-weight:700;src:url(fonts/jetbrains-mono-cyrillic-700-normal.woff2) format("woff2");unicode-range:U+0400-04FF}
 @font-face{font-family:"JBM";font-weight:700;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+00B0,U+00D7}
-body{margin:0;background:#060818}
+body{margin:0;background:#05060A}
 .t{position:absolute;font-family:JBM,monospace}
 </style>
 </head>
 <body>
-<div id="poster" style="width:640px;height:480px;position:relative;background:#060818;overflow:hidden;color:#C9D4FF">
+<div id="poster" style="width:640px;height:480px;position:relative;background:#05060A;overflow:hidden;color:#E9ECF0">
   <svg id="art" width="640" height="480" viewBox="0 0 640 480" style="position:absolute;left:0;top:0"></svg>
-  <div class="t" style="left:386px;top:190px;font-family:Unbounded,sans-serif;font-weight:900;font-size:27px;letter-spacing:.04em;color:#2F45E8">SYNTHBOX</div>
-  <div class="t" style="left:378px;top:184px;font-family:Unbounded,sans-serif;font-weight:900;font-size:27px;letter-spacing:.04em;color:#D8F51E;background:#060818;padding:0 6px">SYNTHBOX</div>
-  <div class="t" style="left:386px;top:226px;font-size:11px;letter-spacing:.28em;color:#9DB2FF">SAMPLER MK-I // ЯДРО</div>
-  <div class="t" style="left:24px;top:420px;font-size:10px;line-height:1.5;color:#D8F51E;letter-spacing:.06em">SBX READY<br>*** AUDIO ENGINE START ***<br>3 × 120° // BKK 2026</div>
-  <div class="t" style="left:384px;top:404px;font-family:Unbounded,sans-serif;font-weight:900;font-size:16px;letter-spacing:.06em;color:#4F66FF">ЗАГРУЗКА</div>
-  <div id="bar" style="position:absolute;left:384px;top:430px;width:220px;height:10px;border:1px solid #2F45E8;box-sizing:border-box"></div>
-  <div class="t" style="right:10px;top:262px;font-size:10px;letter-spacing:.2em;color:#5B70D8;writing-mode:vertical-rl">SBX-02 / 0x0C6F</div>
+  <div class="t" style="left:22px;top:18px;font-size:10px;letter-spacing:.16em;display:flex;gap:10px;align-items:center"><span style="background:#C6FF00;color:#05060A;padding:2px 6px;font-weight:700">SYNTHBOX</span><span style="color:#6E7380">OBJ-02 // BKK 2026</span></div>
+  <div class="t" style="right:22px;top:18px;font-size:10px;letter-spacing:.16em;color:#6E7380">3 × 120°</div>
+  <div class="t" style="left:40px;top:378px;font-size:9px;letter-spacing:.3em;color:#C6FF00">// ФИГ. 02</div>
+  <div class="t" style="left:38px;top:392px;font-family:Unbounded,sans-serif;font-weight:900;font-size:30px;line-height:1;letter-spacing:-.01em;color:#E9ECF0">ЯДРО</div>
+  <div class="t" style="left:40px;top:430px;font-size:10px;letter-spacing:.26em;color:#8A90A0">SYNTHBOX CORE-3</div>
+  <div class="t" style="left:220px;top:432px;width:20px;height:8px;background:repeating-linear-gradient(-45deg,#C6FF00 0 4px,#05060A 4px 8px)"></div>
+  <div style="position:absolute;left:356px;top:52px;width:262px;height:396px;border:1px solid #2A2E38;box-sizing:border-box;background:rgba(5,6,10,.86)">
+    <div style="height:22px;border-bottom:1px solid #2A2E38;display:flex;align-items:center;justify-content:space-between;padding:0 8px;font-family:JBM,monospace;font-size:9px;letter-spacing:.2em;color:#8A90A0"><span><span style="display:inline-block;width:6px;height:6px;background:#C6FF00;margin-right:6px"></span>BOOT.LOG</span><span>TTY0</span></div>
+    <div id="term" style="position:absolute;left:8px;top:30px;right:8px;bottom:8px"></div>
+  </div>
 </div>
 </body>
 </html>

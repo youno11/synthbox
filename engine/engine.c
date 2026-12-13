@@ -4,8 +4,8 @@
    Version 3: pitched playback (Q16 step with linear interpolation), pitch
    detection of a slot, and a sample-accurate metronome that is heard but
    never recorded.
-   Version 4: one master effect after the mix, in the spirit of an SP-404 bus
-   effect: lo-fi, vinyl, cassette, filter+drive, tempo delay, reverb.
+   Version 4: one master effect after the mix, in the spirit of the bus effects on classic
+   samplers: lo-fi, vinyl, cassette, filter+drive, tempo delay, reverb.
    Chain: voices -> volume -> effect -> limit -> recording and scope -> click.
    Version 5: a 16-step sequencer with 4 tracks that triggers slots inside the audio
    thread, so its timing is exact and it keeps playing while the screen is busy.

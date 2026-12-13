@@ -43,14 +43,14 @@ LOGO_EMBLEM = (110, 110, 92)          # centre x, centre y, radius on the wide l
 
 
 def logo_layers(W, H):
-    """wide carousel logo: the emblem, SYNTHBOX big, a rule, MK-I and hazard block"""
+    """wide carousel logo: the emblem, SYNTHBOX big, a rule, CORE-3 and hazard block"""
     scale = 12
     tw = 8 * 4 * scale - scale
     x0 = 230
     y0 = 48
     layers = [(ACID, glyph_rects("SYNTHBOX", x0, y0, scale))]
     layers.append((INK, [(x0, y0 + 5 * scale + 24, tw, 4)]))
-    layers.append((INK, glyph_rects("SAMPLER MK-I", x0, y0 + 5 * scale + 44, 5)))
+    layers.append((INK, glyph_rects("SAMPLER CORE-3", x0, y0 + 5 * scale + 44, 5)))
     layers.append((ACID, stripes(x0 + tw - 120, y0 + 5 * scale + 44, 120, 25)))
     # dark outline under everything so the logo reads on light themes too
     o = 3

@@ -42,7 +42,7 @@ ACID = (198, 255, 0)
 DIM = (96, 100, 90)
 GRID = (40, 43, 37)
 ALERT = (255, 72, 48)
-VERSION = "1.9.0"
+VERSION = "1.10.0"
 PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB"]
 KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE, SEQ_PAGE, LIB_PAGE = 4, 3, 1, 5, 6, 7
 PREVIEW_SLOT = 24
@@ -50,7 +50,7 @@ LIB_ROWS = 13
 GLOW_MS = 220
 SEQ_MAX = 64                         # pattern length 1..64 steps of 1/16, set with down arrow on SEQ
 SEQ_VIEW = 16                        # steps shown at once; longer patterns are split into sub-views
-# master effects, in the engine's order: name, knob 1, knob 2 (SP-404 style bus effect)
+# master effects, in the engine's order: name, knob 1, knob 2 (a bus effect, like on classic samplers)
 FX_LIST = [
     ("OFF", None, None),
     ("LO-FI", "DEPTH", "TONE"),
@@ -581,7 +581,7 @@ class App:
             sdl.SDL_RenderCopy(self.ren, self.poster, None, None)
         else:
             self.emblem(W // 2, 180, 90)
-            label = "SYNTHBOX/MK-I  STARTING"
+            label = "SYNTHBOX/CORE-3  STARTING"
             self.text(label, (W - self.text_w(label, 3)) // 2, 300, ACID, 3)
         self.flush()
         sdl.SDL_RenderPresent(self.ren)
@@ -1701,8 +1701,8 @@ class App:
             self.text("SAVING", 16, 10, ALERT, 2)
         else:
             self.emblem(24, 16, 10)
-            self.text("SYNTHBOX/MK-I", 40, 10, INK, 2)
-        tx = 158
+            self.text("SYNTHBOX/CORE-3", 40, 10, INK, 2)
+        tx = 176
         for k, name in enumerate(PAGES):
             label = "%d %s" % (k + 1, name) if k == self.page else "%d" % (k + 1)
             if k == self.page:
@@ -2304,7 +2304,7 @@ class App:
     def draw_learn(self):
         self.fill(0, 0, W, H, BG)
         self.emblem(24, 16, 10)
-        self.text("SYNTHBOX/MK-I", 40, 10, INK, 2)
+        self.text("SYNTHBOX/CORE-3", 40, 10, INK, 2)
         step = "LEARN %02d/%02d" % (min(self.step + 1, len(self.steps)), len(self.steps))
         self.text(step, W - 16 - self.text_w(step, 2), 10, ACID, 2)
         self.fill(16, 30, W - 32, 1, DIM)
@@ -2361,13 +2361,30 @@ class App:
             return
         self.poster = self.sdl.SDL_CreateTextureFromSurface(self.ren, surf)
         self.sdl.SDL_FreeSurface(surf)
-        self.poster_bar = (342, 452, 278, 8)
+        self.poster_term = (365, 83, 244, 356)
         try:
             with open(os.path.join(HERE, "boot_poster.json")) as f:
-                b = json.load(f)["bar"]
-                self.poster_bar = (int(b["x"]), int(b["y"]), int(b["w"]), int(b["h"]))
+                b = json.load(f)["term"]
+                self.poster_term = (int(b["x"]), int(b["y"]), int(b["w"]), int(b["h"]))
         except (OSError, ValueError, KeyError, TypeError):
             pass
+
+    def boot_lines(self):
+        """the boot log the poster's terminal types out, from what was really loaded"""
+        lines = [("SBX CORE-3 // BOOT", INK),
+                 ("> AUDIO %s 22050 HZ" % ("C ENGINE" if self.engine is not None else "PY MIXER"), ACID),
+                 ("> LOAD SAMPLES", ACID)]
+        for k, name in enumerate(self.names[:BANKS * PADS]):
+            ok = "OK" if k < len(self.sounds) and self.sounds[k] else "--"
+            lines.append(("%04X S%02d %-14s %s" % (0x1000 + k * 0x40, k + 1, name[:14], ok), DIM))
+        total = sum(len(self.lib_sounds(i)) for i in range(len(self.lib_folders)))
+        kit = sum(1 for f in self.files if f and str(f).startswith("lib/"))
+        lines += [("> LIBRARY %d SOUNDS / KIT %d" % (total, kit), ACID),
+                  ("> SEQ %d STEPS  %d BPM" % (self.seq_len, self.bpm), ACID),
+                  ("> FX %s" % FX_LIST[self.fx][0], ACID),
+                  ("> CORE ONLINE", ACID),
+                  ("READY", INK)]
+        return lines
 
     def hold_poster(self):
         """keep the boot poster up for splash_seconds, filling its loading bar; any button skips it"""
@@ -2376,6 +2393,10 @@ class App:
         sdl = self.sdl
         ev = SDLEvent()
         skipped = False
+        log = self.boot_lines()
+        tx, ty, tw, th = self.poster_term
+        row = 13
+        rows = th // row - 2                              # last rows hold the progress line
         while not skipped:
             now = sdl.SDL_GetTicks()
             done = (now - self.poster_t0) / float(self.splash_ms)
@@ -2388,9 +2409,18 @@ class App:
                 elif etype == SDL_QUIT:
                     self.running = False
                     skipped = True
-            x, y, w, h = self.poster_bar
             sdl.SDL_RenderCopy(self.ren, self.poster, None, None)
-            self.fill(x, y, max(1, int(w * min(1.0, done))), h, ACID)
+            shown = log[:min(len(log), 1 + int(done * 1.15 * len(log)))]
+            for i, (text, col) in enumerate(shown[-rows:]):
+                self.text(text[:tw // 8], tx, ty + i * row, col, 2)
+            if (now // 250) % 2:                          # blinking cursor after the last line
+                last = shown[-rows:]
+                cy = ty + (len(last) - 1) * row
+                self.fill(tx + min(tw - 8, self.text_w(last[-1][0][:tw // 8], 2) + 6), cy, 6, 10, ACID)
+            cells = 18
+            full = int(cells * min(1.0, done))
+            bar = "LOAD (%s%s) %3d%%" % ("*" * full, "-" * (cells - full), int(100 * min(1.0, done)))
+            self.text(bar, tx, ty + th - row, ACID, 2)
             self.flush()
             sdl.SDL_RenderPresent(self.ren)
             sdl.SDL_Delay(30)

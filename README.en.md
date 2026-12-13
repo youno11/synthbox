@@ -11,8 +11,8 @@ A sampler for ArkOS handhelds (R36S and its clones, RK3326). 24 pads in 6 banks,
 - **24 pads, 6 banks.** Y, X, A, B play the four pads of the selected bank; the D-pad moves a cursor over the grid.
 - **Eight pages:** PADS (grid), WAVE (waveform, trimming), LIST (all samples and status), REC (recorder and metronome), KEYS (piano), FX (effects), SEQ (sequencer), LIB (library).
 - **500-sound library (LIB page):** 10 folders of 50: kicks, snares, claps, hats, perc, 808, bass, synth, keys, FX. All synthesized from code, no third-party samples. Scroll with the D-pad, each sound plays as you land on it, right puts it on a pad. A map of all 24 pads shows what is where.
-- **Step sequencer (SEQ page)** in the style of TR drum machines: 4 tracks, any pattern length from 1 to 64 steps, at the metronome tempo. It runs inside the audio engine, so timing is exact and it keeps playing while you switch pages.
-- **SP-404 style effects (FX page):** Lo-Fi, Vinyl, Cassette, Filter, tempo Delay, Reverb. One effect on the whole sound with two knobs; recordings capture the sound with the effect, as you hear it.
+- **Step sequencer (SEQ page)** in the style of classic drum machines: 4 tracks, any pattern length from 1 to 64 steps, at the metronome tempo. It runs inside the audio engine, so timing is exact and it keeps playing while you switch pages.
+- **Master effects (FX page):** Lo-Fi, Vinyl, Cassette, Filter, tempo Delay, Reverb. One effect on the whole sound with two knobs; recordings capture the sound with the effect, as you hear it.
 - **Piano (KEYS page).** Any pad plays the notes of a scale; the keyboard shows the sounding notes and the engine detects the sample's own note.
 - **Metronome** with tap tempo; you hear it, the recording doesn't.
 - **Trim samples on the console.** On the WAVE page the D-pad moves the start and end; the WAV files are not changed.
