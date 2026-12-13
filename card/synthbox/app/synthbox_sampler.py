@@ -42,11 +42,11 @@ ACID = (198, 255, 0)
 DIM = (96, 100, 90)
 GRID = (40, 43, 37)
 ALERT = (255, 72, 48)
-VERSION = "1.6.0"
+VERSION = "1.8.0"
 PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB"]
 KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE, SEQ_PAGE, LIB_PAGE = 4, 3, 1, 5, 6, 7
 PREVIEW_SLOT = 24
-LIB_ROWS = 14
+LIB_ROWS = 13
 GLOW_MS = 220
 SEQ_MAX = 64                         # pattern length 1..64 steps of 1/16, set with down arrow on SEQ
 SEQ_VIEW = 16                        # steps shown at once; longer patterns are split into sub-views
@@ -562,7 +562,9 @@ class App:
         # show something right away, so a later hang is never a blank screen
         sdl.SDL_SetRenderDrawColor(self.ren, BG[0], BG[1], BG[2], 255)
         sdl.SDL_RenderClear(self.ren)
-        self.text("SYNTHBOX/MK-I  STARTING", 16, 220, ACID, 3)
+        self.emblem(W // 2, 180, 90)
+        label = "SYNTHBOX/MK-I  STARTING"
+        self.text(label, (W - self.text_w(label, 3)) // 2, 300, ACID, 3)
         self.flush()
         sdl.SDL_RenderPresent(self.ren)
         step("first frame shown, joysticks: %d" % sdl.SDL_NumJoysticks())
@@ -608,21 +610,9 @@ class App:
     # audio
     def trigger(self, pad):
         if self.page == LIB_PAGE and not self.learn:
-            name = PAD_ORDER[pad]
-            if name == "A":
-                if self.lib_level == 0:
-                    self.lib_open(1)
-                else:
-                    self.lib_assign()
-                return
-            if name == "B":
-                self.lib_open(0)
-                return
-            if name == "X":
-                self.lib_preview()
-                return
-            pad = self.selected % PADS               # Y: hear what the target pad holds now
+            # Y X A B pick the target pad in the target bank, and you hear what it holds now
             self.bank = self.selected // PADS
+            self.lib_note = ""
         if self.page == SEQ_PAGE and not self.learn:
             if self.seq_len_edit:
                 self.seq_len_edit = False
@@ -913,7 +903,7 @@ class App:
             os.replace(self.kit_path() + ".part", self.kit_path())
         except OSError as e:
             step("kit not saved: %s" % e)
-        self.lib_note = "LOADED TO S%02d" % (idx + 1)
+        self.lib_note = "LOADED"
         self.flash[idx] = 6
         self.dirty = True
 
@@ -1035,7 +1025,10 @@ class App:
                 now = self.sdl.SDL_GetTicks()
                 self.held_dir, self.held_t0, self.held_last = (0, dy), now, now
             elif dx > 0:
-                self.lib_open(1)
+                if self.lib_level == 0:
+                    self.lib_open(1)
+                else:
+                    self.lib_assign()                      # right on a sound: put it on the target pad
             elif dx < 0:
                 self.lib_open(0)
             return
@@ -1464,14 +1457,10 @@ class App:
             self.page = (self.page - 1) % len(PAGES)
         elif b == cfg.get("r1"):
             self.page = (self.page + 1) % len(PAGES)
-        elif b == cfg.get("l2") and self.page == LIB_PAGE:
-            self.selected = (self.selected - 1) % (BANKS * PADS)
-            self.bank, self.row = divmod(self.selected, PADS)
-            self.lib_note = ""
-            self.dirty = True
-        elif b == cfg.get("r2") and self.page == LIB_PAGE:
-            self.selected = (self.selected + 1) % (BANKS * PADS)
-            self.bank, self.row = divmod(self.selected, PADS)
+        elif b in (cfg.get("l2"), cfg.get("r2")) and self.page == LIB_PAGE:
+            step_b = -1 if b == cfg.get("l2") else 1       # target bank, same pad row
+            self.bank = (self.selected // PADS + step_b) % BANKS
+            self.selected = self.bank * PADS + self.selected % PADS
             self.lib_note = ""
             self.dirty = True
         elif b == cfg.get("l2") and self.page == SEQ_PAGE:
@@ -1693,8 +1682,9 @@ class App:
         elif self.saving:
             self.text("SAVING", 16, 10, ALERT, 2)
         else:
-            self.text("SYNTHBOX/MK-I", 16, 10, INK, 2)
-        tx = 134
+            self.emblem(24, 16, 10)
+            self.text("SYNTHBOX/MK-I", 40, 10, INK, 2)
+        tx = 158
         for k, name in enumerate(PAGES):
             label = "%d %s" % (k + 1, name) if k == self.page else "%d" % (k + 1)
             if k == self.page:
@@ -1878,6 +1868,54 @@ class App:
         self.text(pads, x0, sy + sh + 14, DIM, 2)
         self.flush_and_present()
 
+    def fill_poly(self, pts, col):
+        """solid convex polygon by horizontal spans"""
+        ys = [p[1] for p in pts]
+        n = len(pts)
+        for y in range(int(math.floor(min(ys))), int(math.ceil(max(ys)))):
+            yc = y + 0.5
+            xs = []
+            for i in range(n):
+                (x1, y1), (x2, y2) = pts[i], pts[(i + 1) % n]
+                if (y1 <= yc < y2) or (y2 <= yc < y1):
+                    xs.append(x1 + (yc - y1) * (x2 - x1) / (y2 - y1))
+            if len(xs) >= 2:
+                a, b = min(xs), max(xs)
+                if b - a >= 0.5:
+                    self.fill(int(round(a)), y, max(1, int(round(b - a))), 2, col)   # 2 rows tall: no gaps when the screen is scaled
+
+    def emblem(self, cx, cy, r):
+        """the Synthbox emblem: copper ring, three dark holders at 120 degrees, violet hexagon, acid core"""
+        copper, holder, edge, violet = (184, 115, 51), (14, 14, 14), (110, 112, 104), (123, 79, 214)
+        ring_w = max(1.5, r * 0.13)
+        inner = r - ring_w
+        for y in range(int(cy - r), int(cy + r)):    # the ring, as spans left and right of the hole
+            dy = abs(y + 0.5 - cy)
+            if dy > r:
+                continue
+            xo = math.sqrt(r * r - dy * dy)
+            xi = math.sqrt(inner * inner - dy * dy) if dy < inner else 0.0
+            if xi <= 0:
+                self.fill(int(round(cx - xo)), y, max(1, int(round(2 * xo))), 2, copper)
+            else:
+                w = max(1, int(round(xo - xi)))
+                self.fill(int(round(cx - xo)), y, w, 2, copper)
+                self.fill(int(round(cx + xi)), y, w, 2, copper)
+        hex_a = r * 0.42
+        hw = max(0.8, r * 0.05)
+        for ang in (90, 210, 330):
+            ux, uy = math.cos(math.radians(ang)), -math.sin(math.radians(ang))
+            nx, ny = -uy, ux
+            a0, a1 = hex_a * 0.9, r - ring_w * 0.5
+            quad = lambda w0: [(cx + ux * a0 + nx * w0, cy + uy * a0 + ny * w0), (cx + ux * a1 + nx * w0, cy + uy * a1 + ny * w0),
+                               (cx + ux * a1 - nx * w0, cy + uy * a1 - ny * w0), (cx + ux * a0 - nx * w0, cy + uy * a0 - ny * w0)]
+            if r >= 30:
+                self.fill_poly(quad(hw + 1.5), edge)       # a light rim so black holders read on the dark screen
+            self.fill_poly(quad(hw), holder if r >= 30 else edge)
+        for a, col in ((hex_a, violet), (hex_a * 0.55, ACID)):
+            self.fill_poly([(cx + a * math.cos(math.radians(90 + 60 * k)), cy - a * math.sin(math.radians(90 + 60 * k)))
+                            for k in range(6)], col)
+
     def glow_text(self, s, x, y, scale, k):
         """text that lights up: grey at k=0, glowing acid green at k=1"""
         def mix(a, b):
@@ -1888,8 +1926,21 @@ class App:
                 self.text(s, x + ox, y + oy, halo, scale)
         self.text(s, x, y, mix(DIM, ACID), scale)
 
+    def plate(self, x, y, w, label, state, k):
+        """a list row on a grey plate; state 0 idle, 1 dim column, 2 picked but other column, 3 selected (glows)"""
+        if state == 3:
+            mix = lambda a, b: tuple(int(a[i] + (b[i] - a[i]) * k) for i in range(3))
+            self.fill(x, y - 4, w, 20, mix((40, 42, 38), (52, 80, 6)))
+            self.frame(x, y - 4, w, 20, mix((40, 42, 38), ACID), 1)
+            self.glow_text(label, x + 8, y + 1, 2, k)
+        else:
+            plate = {0: (40, 42, 38), 1: (26, 28, 24), 2: (40, 42, 38)}[state]
+            ink = {0: (150, 154, 144), 1: (80, 84, 76), 2: INK}[state]
+            self.fill(x, y - 4, w, 20, plate)
+            self.text(label, x + 8, y + 1, ink, 2)
+
     def draw_lib(self):
-        self.chrome("^ V MOVE  A OPEN LOAD  B BACK  X HEAR  L2 R2 PAD")
+        self.chrome("^ V MOVE  > OPEN LOAD  < BACK  YXAB PAD  L2 R2 BANK")
         if not self.lib_root:
             self.text("NO LIBRARY FOUND", 16, 60, ALERT, 3)
             self.text("COPY THE LIBRARY FOLDER TO SYNTHBOX/LIBRARY", 16, 96, DIM, 2)
@@ -1899,62 +1950,75 @@ class App:
         total = sum(len(self.lib_sounds(i)) for i in range(len(self.lib_folders)))
         self.text("LIBRARY", 16, 44, INK, 3)
         self.text("%d SOUNDS" % total, 140, 50, DIM, 2)
-        target = "TO S%02d B%d %s" % (self.selected + 1, self.selected // PADS + 1, PAD_ORDER[self.selected % PADS])
-        self.text(target, W - 16 - self.text_w(target, 2), 50, ACID, 2)
-        y0, rh = 78, 22
-        # folders
+        y0, rh = 78, 24
+        # folders on grey plates
         for i, folder in enumerate(self.lib_folders[:LIB_ROWS]):
-            y = y0 + i * rh
-            label = folder[:13]
             if i == self.lib_fi:
-                if self.lib_level == 0:
-                    self.glow_text(label, 24, y, 2, k)
-                    self.text(">", 12, y, ACID, 2)
-                else:
-                    self.text(label, 24, y, INK, 2)
+                state = 3 if self.lib_level == 0 else 2
             else:
-                self.text(label, 24, y, (70, 74, 66) if self.lib_level else DIM, 2)
-        self.fill(152, y0 - 6, 1, LIB_ROWS * rh, GRID)
+                state = 0 if self.lib_level == 0 else 1
+            self.plate(16, y0 + i * rh, 124, folder[:12], state, k)
         # sounds of the highlighted folder
         names = self.lib_sounds(self.lib_fi)
         top = max(0, min(self.lib_si - LIB_ROWS // 2, len(names) - LIB_ROWS))
         for j, fname in enumerate(names[top:top + LIB_ROWS]):
             i = top + j
-            y = y0 + j * rh
-            label = "%03d %s" % (i + 1, clean_name(fname))[:30]
-            if self.lib_level == 1 and i == self.lib_si:
-                self.glow_text(label, 172, y, 2, k)
-                self.text(">", 160, y, ACID, 2)
+            label = "%03d %s" % (i + 1, clean_name(fname))[:24]
+            if self.lib_level == 1:
+                state = 3 if i == self.lib_si else 0
             else:
-                self.text(label, 172, y, DIM if self.lib_level == 1 else (70, 74, 66), 2)
+                state = 1
+            self.plate(148, y0 + j * rh, 236, label, state, k)
         if len(names) > LIB_ROWS:                      # scroll bar
-            bar_h = LIB_ROWS * rh
-            self.fill(W - 20, y0 - 4, 3, bar_h, GRID)
-            pos = int(bar_h * top / len(names))
-            self.fill(W - 20, y0 - 4 + pos, 3, max(8, bar_h * LIB_ROWS // len(names)), DIM)
-        # waveform of the highlighted sound
-        wy, wh = 394, 44
-        self.fill(16, wy - 6, W - 32, 1, GRID)
+            bar_h = LIB_ROWS * rh - 4
+            self.fill(388, y0 - 4, 2, bar_h, GRID)
+            self.fill(388, y0 - 4 + bar_h * top // len(names), 2, max(8, bar_h * LIB_ROWS // len(names)), DIM)
+        # pad map: 6 banks x 4 pads, the target framed in acid
+        mx, my, cw, ch = 424, 78, 50, 42
+        self.text("PADS", mx - 20, 50, DIM, 2)
+        for p in range(PADS):
+            self.text(PAD_ORDER[p], mx + p * cw + 19, my - 14, DIM, 2)
+        for b in range(BANKS):
+            y = my + b * ch
+            self.text("%d" % (b + 1), mx - 16, y + 12, ACID if b == self.selected // PADS else DIM, 2)
+            for p in range(PADS):
+                idx = b * PADS + p
+                x = mx + p * cw
+                name = self.names[idx] if idx < len(self.names) else "EMPTY"
+                w1, _, w2 = name.partition(" ")
+                if idx == self.selected:
+                    self.fill(x, y, cw - 4, ch - 4, ACID)
+                    self.text(w1[:5], x + 3, y + 6, BG, 2)
+                    self.text(w2[:5], x + 3, y + 22, BG, 2)
+                else:
+                    lib = self.files[idx] is not None and str(self.files[idx]).startswith("lib/")
+                    self.fill(x, y, cw - 4, ch - 4, (40, 42, 38) if lib else (28, 30, 26))
+                    self.text(w1[:5], x + 3, y + 6, INK, 2)
+                    self.text(w2[:5], x + 3, y + 22, DIM, 2)
+                    if self.flash[idx]:
+                        self.frame(x, y, cw - 4, ch - 4, INK, 1)
+        # what is on the target now, and the highlighted sound's waveform
+        cur = self.names[self.selected] if self.selected < len(self.names) else "EMPTY"
+        tgt = "B%d %s: %s" % (self.selected // PADS + 1, PAD_ORDER[self.selected % PADS], cur)
+        self.text(tgt[:26], mx - 20, my + BANKS * ch + 6, ACID, 2)
+        if self.lib_note:
+            self.text(self.lib_note, mx - 20, my + BANKS * ch + 26, INK, 2)
+        wy, wh = 402, 36
         rel = self.lib_rel() if self.lib_level == 1 else None
         data = self.lib_read(rel) if rel else None
         if data:
             samples = array.array("h")
             samples.frombytes(data)
             n = len(samples)
-            cols = (W - 32) // 2
-            rects = []
+            cols = (384 - 16) // 2
+            col = ACID if k >= 1 else DIM
             for c in range(cols):
                 seg = samples[c * n // cols:(c + 1) * n // cols] or samples[-1:]
                 pk = max(max(seg), -min(seg))
                 hgt = max(1, pk * (wh // 2) // 32768)
-                rects.append((16 + c * 2, wy + wh // 2 - hgt, 1, 2 * hgt))
-            col = ACID if k >= 1 else DIM
-            for r in rects:
-                self.fill(r[0], r[1], r[2], r[3], col)
+                self.fill(16 + c * 2, wy + wh // 2 - hgt, 1, 2 * hgt, col)
             info = "%.2f S" % (n / float(RATE))
-            self.text(info, W - 16 - self.text_w(info, 2), wy - 22, DIM, 2)
-        if self.lib_note:
-            self.text(self.lib_note, 16, wy - 22, ACID, 2)
+            self.text(info, 384 - self.text_w(info, 2), wy - 14, DIM, 2)
         self.flush_and_present()
 
     def draw_seq(self):
@@ -2217,7 +2281,8 @@ class App:
 
     def draw_learn(self):
         self.fill(0, 0, W, H, BG)
-        self.text("SYNTHBOX/MK-I", 16, 10, INK, 2)
+        self.emblem(24, 16, 10)
+        self.text("SYNTHBOX/MK-I", 40, 10, INK, 2)
         step = "LEARN %02d/%02d" % (min(self.step + 1, len(self.steps)), len(self.steps))
         self.text(step, W - 16 - self.text_w(step, 2), 10, ACID, 2)
         self.fill(16, 30, W - 32, 1, DIM)

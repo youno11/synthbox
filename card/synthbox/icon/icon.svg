@@ -2,35 +2,15 @@
 <g fill="#0a0b09">
 <rect x="0" y="0" width="512" height="512"/>
 </g>
-<g fill="#c6ff00">
-<rect x="198" y="70" width="116" height="116"/>
-</g>
-<g fill="#e2e4d8">
-<rect x="70" y="198" width="116" height="116"/>
-</g>
-<g fill="#e2e4d8">
-<rect x="326" y="198" width="116" height="116"/>
-</g>
-<g fill="#e2e4d8">
-<rect x="198" y="326" width="116" height="116"/>
-</g>
-<g fill="#c6ff00">
-<rect x="400" y="408" width="8" height="8"/>
-<rect x="408" y="408" width="8" height="8"/>
-<rect x="392" y="416" width="8" height="8"/>
-<rect x="400" y="424" width="8" height="8"/>
-<rect x="408" y="432" width="8" height="8"/>
-<rect x="392" y="440" width="8" height="8"/>
-<rect x="400" y="440" width="8" height="8"/>
-<rect x="424" y="408" width="8" height="8"/>
-<rect x="432" y="408" width="8" height="8"/>
-<rect x="424" y="416" width="8" height="8"/>
-<rect x="440" y="416" width="8" height="8"/>
-<rect x="424" y="424" width="8" height="8"/>
-<rect x="432" y="424" width="8" height="8"/>
-<rect x="424" y="432" width="8" height="8"/>
-<rect x="440" y="432" width="8" height="8"/>
-<rect x="424" y="440" width="8" height="8"/>
-<rect x="432" y="440" width="8" height="8"/>
+<g shape-rendering="geometricPrecision">
+<circle cx="256.0" cy="256.0" r="201.1" fill="none" stroke="#b87333" stroke-width="28.0"/>
+<polygon points="265.7,172.9 265.7,54.9 246.3,54.9 246.3,172.9" fill="#0e0e0e" stroke="#6e7068" stroke-width="2.6"/>
+<polygon points="275.4,178.3 275.4,149.4 236.6,149.4 236.6,178.3" fill="#0e0e0e" stroke="#6e7068" stroke-width="2.6"/>
+<polygon points="179.2,289.2 77.0,348.2 86.7,364.9 188.9,305.9" fill="#0e0e0e" stroke="#6e7068" stroke-width="2.6"/>
+<polygon points="179.1,278.1 154.0,292.5 173.4,326.0 198.4,311.6" fill="#0e0e0e" stroke="#6e7068" stroke-width="2.6"/>
+<polygon points="323.1,305.9 425.3,364.9 435.0,348.2 332.8,289.2" fill="#0e0e0e" stroke="#6e7068" stroke-width="2.6"/>
+<polygon points="313.6,311.6 338.6,326.0 358.0,292.5 332.9,278.1" fill="#0e0e0e" stroke="#6e7068" stroke-width="2.6"/>
+<polygon points="256.0,165.7 177.8,210.8 177.8,301.2 256.0,346.3 334.2,301.2 334.2,210.8" fill="#7b4fd6"/>
+<polygon points="256.0,206.3 213.0,231.2 213.0,280.8 256.0,305.7 299.0,280.8 299.0,231.2" fill="#c6ff00"/>
 </g>
 </svg>

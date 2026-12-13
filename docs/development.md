@@ -56,7 +56,7 @@ python3 -m unittest discover -s tests -v
 |---|---|
 | `tools-dev/make_samples.py` | 24 сэмпла и `demo_phonk_loop.wav` |
 | `tools-dev/make_library.py` | библиотека на 500 звуков в `card/synthbox/library` (нужны numpy и scipy) |
-| `tools-dev/make_logo.py` | логотип и иконку в PNG, JPG, SVG, а также `docs/images/logo.png` |
+| `tools-dev/make_logo.py` | логотип и иконку с эмблемой в PNG, JPG, SVG, а также `docs/images/logo.png` (эмблема рисуется в `tools-dev/emblem.py`) |
 | `tools-dev/make_art.py` | фон темы и загрузочные экраны |
 | `tools-dev/screenshots.py` | скриншоты окон в `docs/images` |
 

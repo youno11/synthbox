@@ -774,22 +774,27 @@ class Library(unittest.TestCase):
         app = sb.App(h.sdl(), False)
         app.page = sb.LIB_PAGE
         vol = app.volume
-        app.on_button(app.cfg["r2"])                       # target pad S02
-        self.assertEqual((app.selected, app.volume), (1, vol))
+        app.on_button(app.cfg["r2"])                       # R2: target bank 2, same pad row
+        self.assertEqual((app.selected, app.volume), (4, vol))
+        app.on_button(app.cfg["pads"]["X"])                # X: target pad X of bank 2 (and it plays)
+        self.assertEqual(app.selected, 5)
+        app.on_button(app.cfg["l2"])
+        self.assertEqual(app.selected, 1)                  # L2: back to bank 1, pad X
         for _ in range(5):
             app.move(0, 1)                                 # down to 06 808
         self.assertEqual(app.lib_folders[app.lib_fi], "06 808")
         app.move(0, -11)                                   # wraps around the folder list
         self.assertEqual(app.lib_fi, 4)
         app.lib_fi = 5
-        app.on_button(app.cfg["pads"]["A"])                # A opens the folder and plays the first sound
+        app.move(1, 0)                                     # right opens the folder and plays the first sound
         self.assertEqual(app.lib_level, 1)
         self.assertGreater(app.engine.sb_active(), 0, "preview should sound")
         app.move(0, 1)
-        app.on_button(app.cfg["pads"]["A"])                # A loads 002 808 C#1 onto S02
+        app.move(1, 0)                                     # right on a sound: 002 808 C#1 onto S02
         self.assertEqual(app.names[1], "808 C#1")
         self.assertEqual(app.files[1], "lib/06 808/002 808 CS1.wav")
-        app.on_button(app.cfg["pads"]["B"])                # B goes back to the folders
+        app.draw()
+        app.move(-1, 0)                                    # left goes back to the folders
         self.assertEqual(app.lib_level, 0)
         app.close()
         with open(os.path.join(card, "kit.json")) as f:
@@ -804,7 +809,7 @@ class Library(unittest.TestCase):
         h.fresh_card(engine="python")
         app = sb.App(h.sdl(), False)
         app.page = sb.LIB_PAGE
-        app.on_button(app.cfg["pads"]["A"])
+        app.move(1, 0)
         self.assertEqual(len(app.voices), 1)
         app.close()
 
@@ -816,6 +821,7 @@ class Library(unittest.TestCase):
             app = sb.App(h.sdl(), False)
             app.page = sb.LIB_PAGE
             app.move(0, 1)
+            app.move(1, 0)
             app.on_button(app.cfg["pads"]["A"])
             app.draw()
             app.close()

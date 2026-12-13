@@ -4,7 +4,12 @@ Draws the EmulationStation theme background and the boot splash images."""
 import os
 import shutil
 
+import sys
+
 from PIL import Image, ImageDraw, ImageFont
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import emblem
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.join(REPO, "card", "synthbox")
@@ -65,15 +70,18 @@ def make_splash(w, h, path, fmt=None):
     s = w / 640.0
     d.rectangle([0, 0, w, int(34 * s)], fill=(38, 38, 38))
     d.text((int(16 * s), int(8 * s)), "SYNTHBOX//BOOT", font=font(int(18 * s)), fill=LIME)
-    clip_grid(d, int(40 * s), int(70 * s), int(w - 80 * s), int(110 * s), 8, 3, int(6 * s), seed=3)
-    lines = ["> kernel ........ ok", "> audio ......... ok", "> sampler ....... ready", "> loading_"]
-    y = int(230 * s)
+    emblem.draw(img, w // 2, int(190 * s), 120 * s)
+    title = "SYNTHBOX"
+    f = font(int(40 * s))
+    tw = d.textlength(title, font=f)
+    d.text(((w - tw) / 2, int(330 * s)), title, font=f, fill=LIME)
+    lines = ["> audio ok", "> sampler ready", "> loading_"]
+    y = int(395 * s)
     for i, line in enumerate(lines):
-        col = LIME if i == 2 else GREEN
-        d.text((int(48 * s), y), line, font=font(int(22 * s)), fill=col)
-        y += int(36 * s)
-    d.rectangle([int(228 * s), int(y - 30 * s), int(240 * s), int(y - 8 * s)], fill=MAGENTA)
-    d.text((int(48 * s), int(h - 70 * s)), "SYNTHBOX", font=font(int(40 * s)), fill=MAGENTA)
+        lf = font(int(16 * s))
+        lw = d.textlength(line, font=lf)
+        d.text(((w - lw) / 2, y), line, font=lf, fill=GREEN if i < 2 else LIME)
+        y += int(22 * s)
     scanlines(img)
     if fmt:
         img.save(path, fmt)

@@ -1,11 +1,14 @@
 """Usage: python3 tools-dev/make_logo.py [output_dir]  (needs Pillow)
 
-Synthbox system logo and icon in PNG, JPG and SVG, drawn with the sampler's own pixel font."""
+Synthbox system logo and icon in PNG, JPG and SVG: the ring-and-hexagon emblem (emblem.py)
+and the sampler's own pixel font."""
 import os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "card", "synthbox", "app"))
 from synthbox_sampler import FONT
 from PIL import Image, ImageDraw
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import emblem
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "card", "synthbox", "icon")
 os.makedirs(OUT, exist_ok=True)
@@ -36,12 +39,15 @@ def stripes(x, y, w, h, period=12):
     return rects
 
 
+LOGO_EMBLEM = (110, 110, 92)          # centre x, centre y, radius on the wide logo
+
+
 def logo_layers(W, H):
-    """wide carousel logo: SYNTHBOX big, a rule, MK-I and hazard block"""
-    scale = 14
+    """wide carousel logo: the emblem, SYNTHBOX big, a rule, MK-I and hazard block"""
+    scale = 12
     tw = 8 * 4 * scale - scale
-    x0 = (W - tw) // 2
-    y0 = 40
+    x0 = 230
+    y0 = 48
     layers = [(ACID, glyph_rects("SYNTHBOX", x0, y0, scale))]
     layers.append((INK, [(x0, y0 + 5 * scale + 24, tw, 4)]))
     layers.append((INK, glyph_rects("SAMPLER MK-I", x0, y0 + 5 * scale + 44, 5)))
@@ -53,16 +59,11 @@ def logo_layers(W, H):
 
 
 def icon_layers(S):
-    """square icon: the console's pad diamond with an acid X pad"""
-    m = S // 8
-    p = (S - 2 * m) // 3
-    cells = {(1, 0): ACID, (0, 1): INK, (2, 1): INK, (1, 2): INK}
-    layers = [(BG, [(0, 0, S, S)])]
-    for (cx, cy), col in cells.items():
-        x, y = m + cx * p, m + cy * p
-        layers.append((col, [(x + 6, y + 6, p - 12, p - 12)]))
-    layers.append((ACID, glyph_rects("SB", S - m - 2 * 4 * 8 + 8, S - m - 5 * 8, 8)))
-    return layers
+    """square icon: dark tile; the emblem is drawn over it by with_emblem()"""
+    return [(BG, [(0, 0, S, S)])]
+
+
+ICON_EMBLEM = lambda S: (S // 2, S // 2, S * 0.42)
 
 
 def raster(layers, W, H, bg):
@@ -74,7 +75,12 @@ def raster(layers, W, H, bg):
     return im
 
 
-def svg(layers, W, H, bg=None):
+def with_emblem(img, where):
+    emblem.draw(img, *where)
+    return img
+
+
+def svg(layers, W, H, bg=None, mark=None):
     parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" shape-rendering="crispEdges">' % (W, H, W, H)]
     if bg:
         parts.append('<rect width="%d" height="%d" fill="#%02x%02x%02x"/>' % ((W, H) + bg))
@@ -82,24 +88,29 @@ def svg(layers, W, H, bg=None):
         parts.append('<g fill="#%02x%02x%02x">' % col)
         parts += ['<rect x="%d" y="%d" width="%d" height="%d"/>' % r for r in rects]
         parts.append("</g>")
+    if mark:
+        parts.append('<g shape-rendering="geometricPrecision">')
+        parts.append(emblem.svg(*mark))
+        parts.append("</g>")
     parts.append("</svg>")
     return "\n".join(parts)
 
 
 W, H = 800, 220
 L = logo_layers(W, H)
-raster(L, W, H, (0, 0, 0, 0)).save(os.path.join(OUT, "logo.png"))
-raster(L, W, H, BG + (255,)).convert("RGB").save(os.path.join(OUT, "logo.jpg"), quality=92)
-open(os.path.join(OUT, "logo.svg"), "w").write(svg(L, W, H))
+with_emblem(raster(L, W, H, (0, 0, 0, 0)), LOGO_EMBLEM).save(os.path.join(OUT, "logo.png"))
+with_emblem(raster(L, W, H, BG + (255,)), LOGO_EMBLEM).convert("RGB").save(os.path.join(OUT, "logo.jpg"), quality=92)
+open(os.path.join(OUT, "logo.svg"), "w").write(svg(L, W, H, mark=LOGO_EMBLEM))
 S = 512
 I = icon_layers(S)
-raster(I, S, S, BG + (255,)).save(os.path.join(OUT, "icon.png"))
-raster(I, S, S, BG + (255,)).convert("RGB").save(os.path.join(OUT, "icon.jpg"), quality=92)
-open(os.path.join(OUT, "icon.svg"), "w").write(svg(I, S, S))
+icon = with_emblem(raster(I, S, S, BG + (255,)), ICON_EMBLEM(S))
+icon.save(os.path.join(OUT, "icon.png"))
+icon.convert("RGB").save(os.path.join(OUT, "icon.jpg"), quality=92)
+open(os.path.join(OUT, "icon.svg"), "w").write(svg(I, S, S, mark=ICON_EMBLEM(S)))
 # preview on a dark and a light background, like different themes
 prev = Image.new("RGB", (W + S // 2 + 30, max(H * 2, S // 2) + 20), (60, 60, 60))
-prev.paste(raster(L, W, H, (20, 20, 40, 255)), (0, 0))
-prev.paste(raster(L, W, H, (200, 200, 210, 255)), (0, H + 10))
-prev.paste(raster(I, S, S, BG + (255,)).resize((S // 2, S // 2), Image.NEAREST), (W + 20, 0))
+prev.paste(with_emblem(raster(L, W, H, (20, 20, 40, 255)), LOGO_EMBLEM), (0, 0))
+prev.paste(with_emblem(raster(L, W, H, (200, 200, 210, 255)), LOGO_EMBLEM), (0, H + 10))
+prev.paste(icon.resize((S // 2, S // 2), Image.LANCZOS), (W + 20, 0))
 prev.save(os.path.join(ROOT, "docs", "images", "logo.png"))
 print("ok")

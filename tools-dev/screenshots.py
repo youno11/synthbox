@@ -63,7 +63,8 @@ script = {
     239: lambda a: a.lib_move(1), 240: lambda a: a.lib_move(1), 242: lambda a: a.lib_move(1),
     244: lambda a: a.lib_move(1), 246: lambda a: a.lib_move(1),
     270: snap("screen-lib-folders"),
-    272: lambda a: a.lib_open(1), 274: lambda a: a.lib_move(1), 276: lambda a: a.lib_move(1),
+    271: lambda a: a.lib_open(1), 272: lambda a: a.lib_move(1), 273: lambda a: a.lib_assign(),
+    274: lambda a: a.lib_move(1), 276: lambda a: a.lib_move(1),
     278: lambda a: a.lib_move(1), 310: snap("screen-lib"),
     312: lambda a: h.button(9),
 }
