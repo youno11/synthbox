@@ -54,7 +54,7 @@ The detailed guides in `docs/` are in Russian. The code comments and the in-app 
 
 ```
 bash engine/build.sh                          # build the C engine (needs: pip install ziglang)
-python3 -m unittest discover -s tests -v      # 55 tests, desktop Linux with libSDL2
+python3 -m unittest discover -s tests -v      # 56 tests, desktop Linux with libSDL2
 bash scripts/package.sh                       # dist/synthbox-pack.zip
 ```
 

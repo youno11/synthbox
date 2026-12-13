@@ -42,12 +42,13 @@ ACID = (198, 255, 0)
 DIM = (96, 100, 90)
 GRID = (40, 43, 37)
 ALERT = (255, 72, 48)
-VERSION = "1.12.0"
+VERSION = "1.12.1"
 PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB"]
 KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE, SEQ_PAGE, LIB_PAGE = 4, 3, 1, 5, 6, 7
 PREVIEW_SLOT = 24
 LIB_ROWS = 13
 REC_FOLDER = "00 RECORDS"            # your own recordings, shown as the first library folder (resampling)
+START_FOLDER = "00 START KIT"        # the 24 starting sounds from synthbox/samples, so they can always go back on a pad
 LIB_MAX_SEC = 30                    # a sound put on a pad from the library is cut to this length
 GLOW_MS = 220
 SEQ_MAX = 64                         # pattern length 1..64 steps of 1/16, set with down arrow on SEQ
@@ -493,6 +494,8 @@ class App:
         self.lib_root = next((d for d in LIBRARY_DIRS if os.path.isdir(d)), None)
         self.lib_folders = sorted(f for f in os.listdir(self.lib_root)
                                   if os.path.isdir(os.path.join(self.lib_root, f))) if self.lib_root else []
+        if not learn and self.start_dir():
+            self.lib_folders.insert(0, START_FOLDER)
         if not learn and self.rec_dir():
             self.lib_folders.insert(0, REC_FOLDER)
         self.lib_cache = {}
@@ -859,13 +862,25 @@ class App:
         if rel.startswith("REC/"):
             d = self.rec_dir()
             return os.path.join(d, rel[4:]) if d else None
+        if rel.startswith("START/"):
+            d = self.start_dir()
+            return os.path.join(d, rel[6:]) if d else None
         root = getattr(self, "lib_root", None) or next((d for d in LIBRARY_DIRS if os.path.isdir(d)), None)
         return os.path.join(root, rel) if root else None
+
+    def start_dir(self):
+        return next((d for d in SAMPLE_DIRS if os.path.isdir(d)), None)
 
     def lib_sounds(self, fi):
         if not self.lib_folders:
             return []
         folder = self.lib_folders[fi]
+        if folder == START_FOLDER:
+            d = self.start_dir()
+            try:
+                return sorted(f for f in os.listdir(d) if f.lower().endswith(".wav")) if d else []
+            except OSError:
+                return []
         if folder == REC_FOLDER:                       # never cached: new takes appear right away
             d = self.rec_dir()
             try:
@@ -886,6 +901,8 @@ class App:
             return None
         folder = self.lib_folders[self.lib_fi]
         name = names[self.lib_si % len(names)]
+        if folder == START_FOLDER:
+            return "START/" + name
         return "REC/" + name if folder == REC_FOLDER else os.path.join(folder, name)
 
     def lib_read(self, rel):

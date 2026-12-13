@@ -818,8 +818,8 @@ class Library(unittest.TestCase):
         self.assertEqual(app.selected, 5)
         app.on_button(app.cfg["l2"])
         self.assertEqual(app.selected, 1)                  # L2: back to bank 1, pad X
-        self.assertEqual(app.lib_folders[0], sb.REC_FOLDER)  # your recordings come first
-        for _ in range(6):
+        self.assertEqual(app.lib_folders[:2], [sb.REC_FOLDER, sb.START_FOLDER])  # recordings, then the start kit
+        for _ in range(7):
             app.move(0, 1)                                 # down to 06 808
         self.assertEqual(app.lib_folders[app.lib_fi], "06 808")
         app.move(0, -len(app.lib_folders))                 # a full turn wraps back to the same folder
@@ -868,11 +868,29 @@ class Library(unittest.TestCase):
         self.assertEqual(app2.files[0], "lib/REC/rec_0007.wav")
         app2.close()
 
+    def test_start_kit_sounds_can_go_back_on_a_pad(self):
+        card = h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = sb.LIB_PAGE
+        app.lib_fi = app.lib_folders.index("06 808")
+        app.move(1, 0)
+        app.move(1, 0)                                     # S01 gets a library 808
+        self.assertTrue(app.files[0].startswith("lib/06 808/"))
+        app.move(-1, 0)
+        app.lib_fi = app.lib_folders.index(sb.START_FOLDER)
+        app.move(1, 0)                                     # 00 START KIT: 01_phonk_kick first
+        self.assertEqual(app.lib_sounds(app.lib_fi)[0], "01_phonk_kick.wav")
+        app.move(1, 0)
+        self.assertEqual(app.names[0], "PHONK KICK")
+        app.close()
+        with open(os.path.join(card, "kit.json")) as f:
+            self.assertEqual(json.load(f), {"0": "START/01_phonk_kick.wav"})
+
     def test_python_mixer_previews_too(self):
         h.fresh_card(engine="python")
         app = sb.App(h.sdl(), False)
         app.page = sb.LIB_PAGE
-        app.lib_fi = 1                                     # 01 KICKS (00 RECORDS is empty on a fresh card)
+        app.lib_fi = 2                                     # 01 KICKS (00 RECORDS is empty on a fresh card)
         app.move(1, 0)
         self.assertEqual(len(app.voices), 1)
         app.close()
