@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renders the four sampler pages headless and saves them to docs/images (needs Pillow and libSDL2)."""
+"""Renders the sampler pages headless and saves them to docs/images (needs Pillow and libSDL2)."""
 import os
 import sys
 
@@ -18,6 +18,7 @@ def snap(name):
     def f(a):
         a.dirty = True
         a.draw()
+        a.flush()
         w, hh, px = h.frame_rgb(a)
         shots[name] = Image.frombytes("RGB", (w, hh), px).resize((640, 480), Image.LANCZOS)
     return f
@@ -44,7 +45,9 @@ script = {
     114: lambda a: (a.move(-1, 0), a.trigger(0), a.move(1, 0)),
     118: snap("screen-keys"),
     120: page(3), 150: snap("screen-rec-metro"),
-    152: lambda a: h.button(9),
+    152: lambda a: (a.set_metro(on=False), setattr(a, "selected", 4), a.set_fx(fx=5), page(5)(a)),
+    154: lambda a: (h.button(3),), 162: lambda a: (h.button(1),), 172: snap("screen-fx"),
+    174: lambda a: h.button(9),
 }
 h.run_script(app, script, 400)
 for name, im in shots.items():

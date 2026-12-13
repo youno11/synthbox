@@ -41,8 +41,21 @@ ACID = (198, 255, 0)
 DIM = (96, 100, 90)
 GRID = (40, 43, 37)
 ALERT = (255, 72, 48)
-PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS"]
-KEYS_PAGE, REC_PAGE, WAVE_PAGE = 4, 3, 1
+PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX"]
+KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE = 4, 3, 1, 5
+# master effects, in the engine's order: name, knob 1, knob 2 (SP-404 style bus effect)
+FX_LIST = [
+    ("OFF", None, None),
+    ("LO-FI", "DEPTH", "TONE"),
+    ("VINYL", "WEAR", "CRACKLE"),
+    ("CASSETTE", "WOBBLE", "SATURATE"),
+    ("FILTER", "CUTOFF", "RESO"),
+    ("DELAY", "FEEDBACK", "TIME"),
+    ("REVERB", "SIZE", "MIX"),
+]
+FX_DEFAULTS = {"LO-FI": [60, 40], "VINYL": [50, 50], "CASSETTE": [50, 40],
+               "FILTER": [50, 30], "DELAY": [45, 40], "REVERB": [55, 35]}
+DELAY_TIMES = ["1/16", "1/8", "3/16", "1/4"]
 SCALE = [0, 2, 4, 5, 7, 9, 11, 12]              # C major, eight notes up to the next C
 NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 STATE_FILES = ["/roms/synthbox/state.json"]
@@ -238,7 +251,7 @@ def load_engine():
     if lib is None:
         return None
     try:
-        if lib.sb_version() != 3:
+        if lib.sb_version() != 4:
             return None
     except AttributeError:
         return None
@@ -261,6 +274,8 @@ def load_engine():
     lib.sb_trigger_rate.restype = None
     lib.sb_detect_period.argtypes = [ctypes.c_int]
     lib.sb_detect_period.restype = ctypes.c_int
+    lib.sb_fx.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+    lib.sb_fx.restype = None
     lib.sb_metro.argtypes = [ctypes.c_int, ctypes.c_int]
     lib.sb_metro.restype = None
     lib.sb_metro_beat.argtypes = []
@@ -419,6 +434,8 @@ class App:
         self.metro_clock = 0        # python mixer only
         self.click = None
         self.state_changed = 0
+        self.fx = 0
+        self.fx_knobs = {k: list(v) for k, v in FX_DEFAULTS.items()}
         self.load_state()
         settings = load_settings()
         try:
@@ -536,6 +553,7 @@ class App:
                 for k in range(len(self.play)):
                     self.engine_load(k)
                 engine.sb_set_volume(int(self.volume * 256))
+                self.apply_fx()
                 sdl.SDL_PauseAudioDevice(self.dev, 0)
         if self.engine is not None:
             step("audio: C engine, latency %d" % latency)
@@ -674,14 +692,18 @@ class App:
             with open(self.state_path()) as f:
                 st = json.load(f)
             self.bpm = max(30, min(300, int(st.get("bpm", 120))))
-        except (OSError, ValueError, TypeError):
+            self.fx = max(0, min(len(FX_LIST) - 1, int(st.get("fx", 0))))
+            for name, knobs in dict(st.get("fx_knobs", {})).items():
+                if name in self.fx_knobs:
+                    self.fx_knobs[name] = [max(0, min(100, int(knobs[0]))), max(0, min(100, int(knobs[1])))]
+        except (OSError, ValueError, TypeError, IndexError, AttributeError):
             pass
 
     def save_state(self):
         try:
             tmp = self.state_path() + ".part"
             with open(tmp, "w") as f:
-                json.dump({"bpm": self.bpm}, f)
+                json.dump({"bpm": self.bpm, "fx": self.fx, "fx_knobs": self.fx_knobs}, f)
             os.replace(tmp, self.state_path())
         except OSError as e:
             step("state not saved: %s" % e)
@@ -697,7 +719,37 @@ class App:
             self.state_changed = self.sdl.SDL_GetTicks()
         if self.engine is not None:
             self.engine.sb_metro(1 if self.metro_on else 0, self.bpm)
+            self.apply_fx()
         self.dirty = True
+
+    # master effect
+    def fx_values(self):
+        name = FX_LIST[self.fx][0]
+        return self.fx_knobs.get(name, [0, 0])
+
+    def apply_fx(self):
+        if self.engine is not None:
+            c1, c2 = self.fx_values()
+            self.engine.sb_fx(self.fx, c1, c2, self.bpm)
+
+    def set_fx(self, fx=None, d1=0, d2=0):
+        if fx is not None:
+            self.fx = fx % len(FX_LIST)
+        name = FX_LIST[self.fx][0]
+        if name in self.fx_knobs and (d1 or d2):
+            k = self.fx_knobs[name]
+            k[0] = max(0, min(100, k[0] + d1))
+            k[1] = max(0, min(100, k[1] + d2))
+        self.apply_fx()
+        self.state_changed = self.sdl.SDL_GetTicks()
+        self.dirty = True
+
+    def knob_text(self, which):
+        name, l1, l2 = FX_LIST[self.fx]
+        c1, c2 = self.fx_values()
+        if which == 2 and name == "DELAY":
+            return DELAY_TIMES[min(3, int(c2 / 100.0 * 3.999))]
+        return "%03d" % (c1 if which == 1 else c2)
 
     def tap_tempo(self):
         now = self.sdl.SDL_GetTicks()
@@ -738,6 +790,14 @@ class App:
         return self.metro_beat_seen
 
     def move(self, dx, dy):
+        if self.page == FX_PAGE and not self.learn:
+            if dy:
+                self.set_fx(fx=self.fx + dy)
+            elif dx:
+                self.set_fx(d1=2 * dx)
+                now = self.sdl.SDL_GetTicks()
+                self.held_dir, self.held_t0, self.held_last = (dx, 0), now, now
+            return
         if self.page == KEYS_PAGE and not self.learn:
             degree = {(-1, 0): 0, (0, 1): 1, (1, 0): 2, (0, -1): 3}.get((dx, dy))
             if degree is not None:
@@ -1134,6 +1194,10 @@ class App:
             self.page = (self.page - 1) % len(PAGES)
         elif b == cfg.get("r1"):
             self.page = (self.page + 1) % len(PAGES)
+        elif b == cfg.get("l2") and self.page == FX_PAGE:
+            self.set_fx(d2=-5)
+        elif b == cfg.get("r2") and self.page == FX_PAGE:
+            self.set_fx(d2=5)
         elif b == cfg.get("l2") and self.page == KEYS_PAGE:
             self.octave = max(-2, self.octave - 1)
         elif b == cfg.get("r2") and self.page == KEYS_PAGE:
@@ -1347,13 +1411,13 @@ class App:
             self.text("SYNTHBOX/MK-I", 16, 10, INK, 2)
         tx = 150
         for k, name in enumerate(PAGES):
-            label = "%02d %s" % (k + 1, name)
+            label = "%d %s" % (k + 1, name)
             if k == self.page:
                 self.fill(tx - 6, 5, self.text_w(label, 2) + 12, 20, ACID)
                 self.text(label, tx, 10, BG, 2)
             else:
                 self.text(label, tx, 10, DIM, 2)
-            tx += 76
+            tx += self.text_w(label, 2) + 16
         if self.metro_on:
             lit = self.sdl.SDL_GetTicks() - self.beat_t < 120
             self.fill(530, 9, 12, 12, (ALERT if self.beat_accent else ACID) if lit else GRID)
@@ -1466,6 +1530,66 @@ class App:
             self.text(info, W - 16 - self.text_w(info, 2), y, DIM, 2)
             self.fill(16, y + 16, W - 32, 1, GRID)
         self.flush_and_present()
+
+    def draw_fx(self):
+        self.chrome("UP DOWN EFFECT  LEFT RIGHT KNOB 1  L2 R2 KNOB 2")
+        name, l1, l2 = FX_LIST[self.fx]
+        # left: the effect list
+        self.text("EFFECT", 16, 44, DIM, 2)
+        for k, (n, _, _) in enumerate(FX_LIST):
+            y = 64 + k * 26
+            if k == self.fx:
+                self.fill(16, y - 4, 168, 22, ACID)
+                self.text("%d %s" % (k, n), 24, y + 1, BG, 2)
+            else:
+                self.text("%d %s" % (k, n), 24, y + 1, DIM if n == "OFF" else INK, 2)
+        self.fill(196, 40, 1, 404, GRID)
+        # right: the selected effect and its two knobs
+        x0 = 212
+        self.text(name, x0, 50, ACID if self.fx else DIM, 4)
+        if self.engine is None:
+            self.text("FX NEEDS THE C ENGINE", x0, 100, ALERT, 2)
+            self.text("SET ENGINE C IN SETTINGS.JSON", x0, 124, DIM, 2)
+            return
+        if self.fx:
+            code = "FX%02d/B%d" % (self.fx, self.bank + 1)
+            self.text(code, W - 16 - self.text_w(code, 2), 58, DIM, 2)
+        c1, c2 = self.fx_values()
+        for row, (label, val, which) in enumerate(((l1, c1, 1), (l2, c2, 2))):
+            y = 100 + row * 70
+            if label is None:
+                self.text("KNOB %d  --" % which, x0, y, GRID, 2)
+                self.fill(x0, y + 22, W - 16 - x0, 14, GRID)
+                continue
+            hint = "< >" if which == 1 else "L2 R2"
+            self.text(label, x0, y, INK, 2)
+            self.text(hint, x0 + 120, y, DIM, 2)
+            vt = self.knob_text(which)
+            self.text(vt, W - 16 - self.text_w(vt, 3), y - 4, ACID, 3)
+            bw = W - 16 - x0
+            self.fill(x0, y + 22, bw, 14, GRID)
+            self.fill(x0, y + 22, max(2, bw * val // 100), 14, ACID)
+            for t in range(1, 10):           # ticks every 10 %
+                self.fill(x0 + bw * t // 10, y + 36, 1, 4, DIM)
+        # scope of the output, after the effect
+        sy, sh = 262, 150
+        self.fill(x0, sy, W - 16 - x0, 1, GRID)
+        self.fill(x0, sy + sh, W - 16 - x0, 1, GRID)
+        self.text("OUT", x0, sy + 8, DIM, 2)
+        samples = self.scope_samples()
+        if samples:
+            n = len(samples)
+            bw = W - 16 - x0
+            mid = sy + sh // 2
+            pts = []
+            for k in range(0, bw, 2):
+                v = samples[k * n // bw]
+                pts.append((x0 + k, mid - int(v * (sh // 2 - 4) / 32768)))
+            self.lines(pts, ACID)
+        else:
+            self.fill(x0, sy + sh // 2, W - 16 - x0, 1, DIM)
+        pads = "PADS YXAB PLAY BANK %d" % (self.bank + 1)
+        self.text(pads, x0, sy + sh + 14, DIM, 2)
 
     def draw_keys(self):
         self.chrome("DPAD+YXAB NOTES  L2 R2 OCTAVE  L1 R1 PAGE")
@@ -1666,7 +1790,7 @@ class App:
         for k, f in enumerate(self.flash):
             if f:
                 self.flash[k] = f - 1
-        self.dirty = any(self.flash) or (self.page in (1, 3, 4) and self.is_playing()) or \
+        self.dirty = any(self.flash) or (self.page in (1, 3, 4, 5) and self.is_playing()) or \
             (self.page == KEYS_PAGE and bool(self.sounding))
 
     def draw(self):
@@ -1678,8 +1802,12 @@ class App:
             self.draw_wave()
         elif self.page == 2:
             self.draw_list()
+        elif self.page == REC_PAGE:
+            self.draw_rec()
+        elif self.page == KEYS_PAGE:
+            self.draw_keys()
         else:
-            self.draw_rec() if self.page == REC_PAGE else self.draw_keys()
+            self.draw_fx()
 
     def run(self, max_frames=0, on_frame=None):
         n = 0
@@ -1694,12 +1822,15 @@ class App:
                 if playing != self.was_playing:
                     self.was_playing = playing
                     self.dirty = True
-                if self.held_dir and self.page in (WAVE_PAGE, REC_PAGE) and not self.learn:
+                if self.held_dir and self.page in (WAVE_PAGE, REC_PAGE, FX_PAGE) and not self.learn:
                     held = now - self.held_t0
                     if held > 300 and now - self.held_last >= (50 if self.page == WAVE_PAGE else 90):
                         self.held_last = now
                         if self.page == WAVE_PAGE:
                             self.nudge_trim(self.held_dir[0], self.held_dir[1], fast=held > 1200)
+                        elif self.page == FX_PAGE:
+                            if self.held_dir[0]:
+                                self.set_fx(d1=self.held_dir[0] * (4 if held > 1200 else 1))
                         elif self.held_dir[0]:
                             self.set_metro(bpm=self.bpm + self.held_dir[0] * (5 if held > 1500 else 1))
                 if self.metro_on:

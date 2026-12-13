@@ -95,6 +95,84 @@ class EngineCore(unittest.TestCase):
         self.assertEqual(max(abs(x) for x in rec), 0, "the click must not be recorded")
 
 
+    # master effects (engine v4)
+    def tearDown(self):
+        if hasattr(self, "lib"):
+            self.lib.sb_fx(0, 0, 0, 120)
+            self.lib.sb_stop_all()
+
+    def rms(self, a):
+        return self.math.sqrt(sum(x * x for x in a) / max(1, len(a)))
+
+    def test_effects_stay_finite_and_recover_from_wild_knobs(self):
+        import random
+        rnd = random.Random(7)
+        noise = (self.ct.c_int16 * sb.RATE)(*[rnd.randint(-32000, 32000) for _ in range(sb.RATE)])
+        self.lib.sb_load(0, noise, len(noise))
+        for fx in range(1, len(sb.FX_LIST)):
+            for blk in range(200):
+                if blk % 10 == 0:
+                    self.lib.sb_trigger(0)
+                self.lib.sb_fx(fx, rnd.randint(0, 100), rnd.randint(0, 100), rnd.randint(30, 300))
+                self.render(256)
+            self.lib.sb_stop_all()
+            self.lib.sb_fx(fx, 60, 60, 120)
+            self.lib.sb_trigger(0)
+            self.assertGreater(self.rms(self.render(4000)), 2000, "%s went silent" % sb.FX_LIST[fx][0])
+
+    def test_delay_echo_lands_on_the_beat_division(self):
+        click = (self.ct.c_int16 * 50)(*([20000] * 50))
+        self.lib.sb_load(0, click, 50)
+        for c2, beats in ((0, 0.25), (40, 0.5), (100, 1.0)):     # 1/16, 1/8, 1/4 at 120 bpm
+            self.lib.sb_stop_all()
+            self.lib.sb_fx(0, 0, 0, 120)
+            self.render(64)
+            self.lib.sb_fx(5, 50, c2, 120)
+            self.render(64)
+            self.lib.sb_trigger(0)
+            out = self.render(sb.RATE)
+            echo = [k for k in range(100, len(out)) if abs(out[k]) > 3000]
+            self.assertEqual(echo[0], int(sb.RATE * 0.5 * beats))
+
+    def test_filter_closed_cuts_highs_and_open_is_dry(self):
+        hi = self.tone(6000.0)
+        self.lib.sb_load(0, hi, len(hi))
+        levels = []
+        for c1 in (10, 100):
+            self.lib.sb_stop_all()
+            self.lib.sb_fx(4, c1, 0, 120)
+            self.render(64)
+            self.lib.sb_trigger(0)
+            levels.append(self.rms(self.render(sb.RATE // 2)[2000:]))
+        self.assertLess(levels[0], 100)
+        self.assertGreater(levels[1], 6000)
+
+    def test_off_after_an_effect_is_dry_again_and_effect_is_recorded(self):
+        buf = self.tone(440.0, 0.5)
+        self.lib.sb_load(0, buf, len(buf))
+        self.lib.sb_set_volume(256)
+        self.lib.sb_stop_all()
+        self.lib.sb_fx(0, 0, 0, 120)
+        self.render(64)
+        self.lib.sb_trigger(0)
+        dry = self.render(4000)
+        self.lib.sb_stop_all()
+        self.lib.sb_fx(1, 100, 0, 120)                           # heavy lo-fi
+        self.render(64)
+        rec = (self.ct.c_int16 * 4000)()
+        self.lib.sb_rec_start(rec, 4000)
+        self.lib.sb_trigger(0)
+        wet = self.render(4000)
+        self.lib.sb_rec_stop()
+        self.assertNotEqual(list(wet), list(dry))
+        self.assertEqual(list(rec), list(wet), "the take must sound like what was heard")
+        self.lib.sb_stop_all()
+        self.lib.sb_fx(0, 100, 0, 120)
+        self.render(64)
+        self.lib.sb_trigger(0)
+        self.assertEqual(list(self.render(4000)), list(dry))
+
+
 class SelfTest(unittest.TestCase):
     def test_selftest_finds_sdl2(self):
         out = subprocess.run([sys.executable, os.path.join(h.APP, "synthbox_sampler.py"), "--selftest"],
@@ -454,6 +532,61 @@ class Metronome(unittest.TestCase):
             rec = array.array("h")
             rec.frombytes(w.readframes(w.getnframes()))
         self.assertEqual(max(abs(x) for x in rec), 0, "click got into the recording")
+
+
+class Effects(unittest.TestCase):
+    def test_fx_page_controls_volume_untouched_and_saved(self):
+        card = h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = sb.FX_PAGE
+        vol = app.volume
+        app.move(0, 1)                                     # down: next effect
+        self.assertEqual(sb.FX_LIST[app.fx][0], "LO-FI")
+        app.move(1, 0)                                     # right: knob 1 +2
+        app.on_button(app.cfg["r2"])                       # R2: knob 2 +5
+        app.on_button(app.cfg["r2"])
+        app.on_button(app.cfg["l2"])
+        self.assertEqual(app.fx_values(), [62, 45])
+        self.assertEqual(app.volume, vol, "L2/R2 turn knob 2 on this page, not the volume")
+        app.move(0, -1)
+        app.move(0, -1)                                    # up twice: wraps to REVERB
+        self.assertEqual(sb.FX_LIST[app.fx][0], "REVERB")
+        app.move(0, 1)
+        app.move(0, 1)                                     # back to LO-FI
+        app.close()
+        with open(os.path.join(card, "state.json")) as f:
+            st = json.load(f)
+        self.assertEqual(st["fx"], 1)
+        self.assertEqual(st["fx_knobs"]["LO-FI"], [62, 45])
+        app2 = sb.App(h.sdl(), False)
+        self.assertEqual((app2.fx, app2.fx_values()), (1, [62, 45]))
+        app2.close()
+
+    def test_delay_text_shows_note_values(self):
+        h.fresh_card()
+        app = sb.App(h.sdl(), False)
+        app.page = sb.FX_PAGE
+        app.set_fx(fx=5)
+        app.fx_knobs["DELAY"][1] = 0
+        seen = []
+        for _ in range(25):
+            seen.append(app.knob_text(2))
+            app.on_button(app.cfg["r2"])
+        self.assertEqual(sorted(set(seen), key=seen.index), sb.DELAY_TIMES)
+        app.close()
+
+    def test_python_mixer_shows_a_note_instead_of_effects(self):
+        h.fresh_card(engine="python")
+        app = sb.App(h.sdl(), False)
+        app.page = sb.FX_PAGE
+        app.move(0, 1)
+        app.draw()
+        app.flush()
+        w, hh, px = h.frame_rgb(app)
+        reds = sum(1 for i in range(0, len(px), 3)
+                   if (px[i] > 200 and px[i + 1] < 120 and px[i + 2] < 100) or (px[i + 2] > 200 and px[i + 1] < 120 and px[i] < 100))
+        self.assertGreater(reds, 200, "the red warning should be visible")
+        app.close()
 
 
 class MenuEntry(unittest.TestCase):
