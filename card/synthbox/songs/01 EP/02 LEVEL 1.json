@@ -1,0 +1,147 @@
+{
+ "name": "LEVEL 1",
+ "bpm": 120,
+ "pads": {
+  "1Y": "START/01_phonk_kick.wav",
+  "1X": "START/02_phonk_snare.wav",
+  "1A": "START/03_phonk_clap.wav",
+  "1B": "START/04_memphis_hat.wav",
+  "2X": "06 808/010 808 A1.wav",
+  "3Y": "START/16_acid_square.wav",
+  "6B": "11 CHILDHOOD/001 FIGHT VOICE.wav",
+  "2Y": "START/06_cowbell_high.wav"
+ },
+ "parts": {
+  "beat": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x.....x.x......."
+    },
+    {
+     "pad": "1X",
+     "hits": "....x.......x..."
+    },
+    {
+     "pad": "1A",
+     "hits": "....x.......x...",
+     "vol": 80
+    },
+    {
+     "pad": "1B",
+     "hits": "xoxoxoxoxoxoxoxo",
+     "vol": 70
+    }
+   ]
+  },
+  "riff": {
+   "lanes": [
+    {
+     "pad": "3Y",
+     "notes": "A3 A3 C4 A3 G3 E3 G3 A3  A3 A3 C4 A3 G3 F3 E3 D3",
+     "step": 2,
+     "vol": 75
+    }
+   ]
+  },
+  "bass": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": "A1 . . . . . A1 . A1 . . . . . . .  F1 . . . . . F1 . G1 . . . . . . .",
+     "vol": 95
+    }
+   ]
+  },
+  "fight": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "6B",
+     "hits": "x",
+     "vol": 100
+    }
+   ]
+  },
+  "cow": {
+   "lanes": [
+    {
+     "pad": "2Y",
+     "hits": "......x.......x.",
+     "vol": 45
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "INTRO",
+   "bars": 8,
+   "play": [
+    "riff"
+   ],
+   "fx": [
+    "CASSETTE",
+    30,
+    40
+   ]
+  },
+  {
+   "name": "DROP",
+   "bars": 16,
+   "play": [
+    "fight",
+    "beat",
+    "bass",
+    "riff"
+   ],
+   "fx": [
+    "OVERDRIVE",
+    35,
+    55
+   ]
+  },
+  {
+   "name": "BREAK",
+   "bars": 8,
+   "play": [
+    "riff",
+    "bass"
+   ],
+   "fx": [
+    "FILTER",
+    45,
+    30
+   ]
+  },
+  {
+   "name": "DROP 2",
+   "bars": 24,
+   "play": [
+    "fight",
+    "beat",
+    "bass",
+    "riff",
+    "cow"
+   ],
+   "fx": [
+    "OVERDRIVE",
+    40,
+    55
+   ]
+  },
+  {
+   "name": "OUT",
+   "bars": 4,
+   "play": [
+    "riff"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    50,
+    45
+   ]
+  }
+ ]
+}

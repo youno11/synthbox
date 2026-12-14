@@ -1,0 +1,144 @@
+{
+ "name": "CONTINUE?",
+ "bpm": 89,
+ "pads": {
+  "1Y": "START/01_phonk_kick.wav",
+  "1A": "START/03_phonk_clap.wav",
+  "3B": "09 KEYS/013 KEYS MUSICBOX C5.wav",
+  "4X": "09 KEYS/005 KEYS PAD E MIN7.wav",
+  "4Y": "09 KEYS/015 KEYS PAD D MIN9.wav",
+  "6A": "11 CHILDHOOD/006 PLAYGROUND 1.wav",
+  "6B": "11 CHILDHOOD/009 CAT PURR 2.wav"
+ },
+ "parts": {
+  "riff": {
+   "lanes": [
+    {
+     "pad": "3B",
+     "notes": "A4 A4 C5 A4 G4 E4 G4 A4  A4 A4 C5 A4 G4 F4 E4 D4",
+     "step": 4,
+     "vol": 62
+    }
+   ]
+  },
+  "half": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x.......x.......",
+     "vol": 65
+    },
+    {
+     "pad": "1A",
+     "hits": "....x.......x...",
+     "vol": 70
+    }
+   ]
+  },
+  "pad": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "4X",
+     "hits": "x...",
+     "step": 16,
+     "vol": 45
+    },
+    {
+     "pad": "4Y",
+     "hits": "..x.",
+     "step": 16,
+     "vol": 45
+    }
+   ]
+  },
+  "yard": {
+   "len": 160,
+   "lanes": [
+    {
+     "pad": "6A",
+     "hits": "x",
+     "vol": 65
+    }
+   ]
+  },
+  "cat": {
+   "len": 160,
+   "lanes": [
+    {
+     "pad": "6B",
+     "hits": "x",
+     "vol": 75
+    }
+   ]
+  },
+  "last_a": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "3B",
+     "notes": "A4",
+     "vol": 75
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "COUNTDOWN",
+   "bars": 8,
+   "play": [
+    "riff"
+   ],
+   "fx": [
+    "REVERB",
+    60,
+    45
+   ]
+  },
+  {
+   "name": "HALF",
+   "bars": 16,
+   "play": [
+    "riff",
+    "half",
+    "pad"
+   ],
+   "fx": [
+    "CASSETTE",
+    30,
+    40
+   ]
+  },
+  {
+   "name": "MEMORY",
+   "bars": 12,
+   "play": [
+    "riff",
+    "pad",
+    "yard",
+    "cat"
+   ],
+   "fx": [
+    "REVERB",
+    70,
+    55
+   ]
+  },
+  {
+   "name": "END",
+   "bars": 4,
+   "play": [
+    "last_a",
+    "yard",
+    "cat"
+   ],
+   "fx": [
+    "FILTER",
+    35,
+    20
+   ]
+  }
+ ]
+}

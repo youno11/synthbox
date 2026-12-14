@@ -80,6 +80,9 @@ if [ -n "$LIB_TODO" ]; then
 fi
 if [ -d "$HERE/card/synthbox/songs" ]; then
     mkdir -p "$CARD/synthbox/songs"
+    for f in "$HERE"/card/synthbox/songs/*/*.json; do      # songs moved into folders: drop the old loose copies
+        [ -f "$f" ] && rm -f "$CARD/synthbox/songs/$(basename "$f")"
+    done
     cp -R "$HERE/card/synthbox/songs/." "$CARD/synthbox/songs/"
 fi
 rm -rf "$CARD/synthbox/app/__pycache__" 2>/dev/null

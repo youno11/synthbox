@@ -48,9 +48,12 @@ DIM = (104, 104, 112)
 GRID = (36, 36, 42)
 ALERT = (255, 60, 48)
 PAD_COLORS = [OP_BLUE, OP_GREEN, OP_WHITE, OP_ORANGE]   # Y X A B, like four colour-coded encoders
-VERSION = "1.16.0"
-PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB", "SONG"]
+VERSION = "1.17.0"
+PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB", "SONG", "MIX"]
 SONG_PAGE = 8
+MIX_PAGE = 9
+DECK_BASE = [32, 64]                 # engine slots for deck A and deck B sounds
+MIX_ROWS = ["TRACK", "VOL", "FILTER", "TEMPO"]
 KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE, SEQ_PAGE, LIB_PAGE = 4, 3, 1, 5, 6, 7
 PREVIEW_SLOT = 24
 LIB_ROWS = 13
@@ -308,7 +311,7 @@ def load_engine():
     if lib is None:
         return None
     try:
-        if lib.sb_version() != 9:
+        if lib.sb_version() != 10:
             return None
     except AttributeError:
         return None
@@ -351,6 +354,16 @@ def load_engine():
     lib.sb_song_play.restype = None
     lib.sb_song_pos.argtypes = []
     lib.sb_song_pos.restype = ctypes.c_int
+    lib.sb_deck_clear.argtypes = [ctypes.c_int]
+    lib.sb_deck_clear.restype = None
+    lib.sb_deck_add.argtypes = [ctypes.c_int, ctypes.c_uint, ctypes.c_int, ctypes.c_uint, ctypes.c_int]
+    lib.sb_deck_add.restype = ctypes.c_int
+    lib.sb_deck_set.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+    lib.sb_deck_set.restype = None
+    lib.sb_deck_play.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
+    lib.sb_deck_play.restype = None
+    lib.sb_deck_pos.argtypes = [ctypes.c_int]
+    lib.sb_deck_pos.restype = ctypes.c_int
     lib.sb_metro.argtypes = [ctypes.c_int, ctypes.c_int]
     lib.sb_metro.restype = None
     lib.sb_metro_beat.argtypes = []
@@ -472,6 +485,11 @@ def clean_name(fname):
     return "".join(c if c in FONT else " " for c in base).strip() or "SAMPLE"
 
 
+def mix_color(a, b, t):
+    t = max(0.0, min(1.0, t))
+    return tuple(int(a[k] + (b[k] - a[k]) * t) for k in range(3))
+
+
 class App:
     def __init__(self, sdl, learn):
         self.sdl = sdl
@@ -535,8 +553,15 @@ class App:
         self.lib_wave = None        # (path, bytes) of the highlighted sound
         self.lib_note = ""
         self.preview_buf = None
+        self.song_folders = []
         self.songs = self.find_songs()
         self.song_i = 0
+        self.song_fi = 0
+        self.song_view = "folders"
+        self.decks = [{"song_i": -1, "song": None, "vol": 80, "filt": 0, "bpm": 120, "play": False, "seen": -2} for _ in range(2)]
+        self.deck_bufs = [{}, {}]
+        self.xfade = 50
+        self.mix_row = 0
         self.song = None            # the loaded Song
         self.song_loaded = -1
         self.song_play = False
@@ -1174,6 +1199,9 @@ class App:
         if self.page == SONG_PAGE and not self.learn:
             self.song_move(dx, dy)
             return
+        if self.page == MIX_PAGE and not self.learn:
+            self.mix_move(dx, dy)
+            return
         if self.page == SEQ_PAGE and not self.learn and self.seq_len_edit:
             if dx:
                 self.seq_set_len(self.seq_len + dx)
@@ -1593,7 +1621,9 @@ class App:
             self.learn_record(b)
             return
         cfg = self.cfg
-        if b in self.pad_by_button:
+        if b in self.pad_by_button and self.page == MIX_PAGE:
+            self.mix_pad(self.pad_by_button[b])
+        elif b in self.pad_by_button:
             self.trigger(self.pad_by_button[b])
         elif b == cfg.get("l1"):
             self.page = (self.page - 1) % len(PAGES)
@@ -1612,6 +1642,10 @@ class App:
             self.seq_changed()
         elif b == cfg.get("r2") and self.page == SONG_PAGE:
             self.open_vhs()
+        elif b in (cfg.get("l2"), cfg.get("r2")) and self.page == MIX_PAGE:
+            self.xfade = max(0, min(100, self.xfade + (-10 if b == cfg.get("l2") else 10)))
+            self.deck_apply(0)
+            self.deck_apply(1)
         elif b == cfg.get("l2") and self.page == FX_PAGE:
             self.set_fx(d2=-5)
         elif b == cfg.get("r2") and self.page == FX_PAGE:
@@ -2150,19 +2184,60 @@ class App:
 
     # songs
     def find_songs(self):
+        """every song, grouped by folder: songs/<folder>/<song>.json (loose files count as SONGS)"""
         found, seen = [], set()
         for d in SONG_DIRS:
             if not os.path.isdir(d):
                 continue
-            for f in sorted(os.listdir(d)):
-                if f.lower().endswith(".json") and not f.startswith(".") and f not in seen:
-                    seen.add(f)
+            entries = sorted(os.listdir(d))
+            loose = [f for f in entries if f.lower().endswith(".json") and not f.startswith(".")]
+            for f in loose:
+                if ("", f) not in seen:
+                    seen.add(("", f))
                     found.append(os.path.join(d, f))
+            for sub in entries:
+                full = os.path.join(d, sub)
+                if sub.startswith(".") or not os.path.isdir(full):
+                    continue
+                for f in sorted(os.listdir(full)):
+                    if f.lower().endswith(".json") and not f.startswith(".") and (sub, f) not in seen:
+                        seen.add((sub, f))
+                        found.append(os.path.join(full, f))
+        self.song_folders = []
+        for path in found:
+            label = self.song_folder_of(path)
+            if label not in self.song_folders:
+                self.song_folders.append(label)
         return found
 
+    @staticmethod
+    def song_folder_of(path):
+        parent = os.path.basename(os.path.dirname(path))
+        return "SONGS" if parent == "songs" else parent.upper()
+
+    def folder_songs(self):
+        folder = self.song_folders[self.song_fi] if self.song_folders else ""
+        return [i for i, p in enumerate(self.songs) if self.song_folder_of(p) == folder]
+
     def song_move(self, dx, dy):
+        if self.song_view == "folders":
+            if dy and self.song_folders:
+                self.song_fi = (self.song_fi + dy) % len(self.song_folders)
+            elif dx > 0 and self.song_folders:
+                self.song_view = "songs"
+                idx = self.folder_songs()
+                if idx and self.song_i not in idx:
+                    self.song_i = idx[0]
+            self.dirty = True
+            return
+        if dx < 0 and not self.song_play:
+            self.song_view = "folders"
+            self.dirty = True
+            return
         if dy and self.songs:
-            self.song_i = (self.song_i + dy) % len(self.songs)
+            idx = self.folder_songs() or list(range(len(self.songs)))
+            k = idx.index(self.song_i) if self.song_i in idx else 0
+            self.song_i = idx[(k + dy) % len(idx)]
         elif dx > 0:
             if self.song_loaded != self.song_i or self.song is None:
                 if self.song_load(self.song_i):
@@ -2226,6 +2301,9 @@ class App:
         if song in self.songs:
             self.page = SONG_PAGE
             self.song_i = self.songs.index(song)
+            self.song_view = "songs"
+            if self.song_folder_of(song) in self.song_folders:
+                self.song_fi = self.song_folders.index(self.song_folder_of(song))
             if self.song_load(self.song_i):
                 self.song_start(max(0, int(h.get("pos", 0))))
             step("link: back from vhs on %s" % os.path.basename(song))
@@ -2319,22 +2397,32 @@ class App:
         self.dirty = True
 
     def draw_song(self):
-        self.chrome("^ V SONG  > PLAY NEXT  < STOP  R2 VHS  YXAB PLAY")
-        self.text("SONGS", 16, 44, INK, 3)
+        k = min(1.0, (self.sdl.SDL_GetTicks() - self.lib_glow_t0) / float(GLOW_MS))
         if not self.songs:
+            self.chrome("^ V SONG")
             self.text("NO SONGS FOUND", 16, 84, ALERT, 2)
             self.text("PUT .JSON FILES IN SYNTHBOX/SONGS", 16, 104, DIM, 2)
             self.flush_and_present()
             return
-        k = min(1.0, (self.sdl.SDL_GetTicks() - self.lib_glow_t0) / float(GLOW_MS))
-        for i, path in enumerate(self.songs[:14]):
-            label = os.path.splitext(os.path.basename(path))[0].upper()[:14]
-            state = 3 if i == self.song_i else (2 if i == self.song_loaded else 0)
-            self.plate(16, 78 + i * 24, 150, label, state, k)
+        if self.song_view == "folders":
+            self.chrome("^ V FOLDER  > OPEN  YXAB PLAY")
+            self.text("FOLDERS", 16, 44, INK, 3)
+            for i, label in enumerate(self.song_folders[:14]):
+                n = sum(1 for p in self.songs if self.song_folder_of(p) == label)
+                self.plate(16, 78 + i * 24, 150, label[:12], 3 if i == self.song_fi else 0, k)
+                self.text("%d" % n, 16 + 150 - 8 - self.text_w("%d" % n, 2), 84 + i * 24, BG if i == self.song_fi else DIM, 2)
+        else:
+            self.chrome("^ V SONG  > PLAY NEXT  < STOP BACK  R2 VHS")
+            folder = self.song_folders[self.song_fi] if self.song_folders else "SONGS"
+            self.text(folder[:10], 16, 44, INK, 3)
+            for row, i in enumerate(self.folder_songs()[:14]):
+                label = os.path.splitext(os.path.basename(self.songs[i]))[0].upper()[:14]
+                state = 3 if i == self.song_i else (2 if i == self.song_loaded else 0)
+                self.plate(16, 78 + row * 24, 150, label, state, k)
         x0 = 186
         song = self.song
-        if song is None or self.song_loaded != self.song_i:
-            self.text("> TO LOAD AND PLAY", x0, 84, DIM, 2)
+        if song is None or self.song_loaded != self.song_i or (self.song_view == "folders" and not self.song_play):
+            self.text("> TO OPEN" if self.song_view == "folders" else "> TO LOAD AND PLAY", x0, 84, DIM, 2)
             if self.song_err:
                 self.text(self.song_err[:34], x0, 110, ALERT, 2)
             self.flush_and_present()
@@ -2384,6 +2472,204 @@ class App:
                     self.text(self.note_name(hit[1]), x + 3, y + 21, BG if lit else ACID, 2)
         if self.song_err:
             self.text(self.song_err[:40], x0, H - 40, ALERT, 2)
+        self.flush_and_present()
+
+    # MIX: two decks, a crossfader, volume, filter and tempo per deck
+    def mix_move(self, dx, dy):
+        rows = 2 * len(MIX_ROWS)
+        if dy:
+            self.mix_row = (self.mix_row + dy) % rows
+        elif dx:
+            d, what = self.mix_row // len(MIX_ROWS), MIX_ROWS[self.mix_row % len(MIX_ROWS)]
+            deck = self.decks[d]
+            if what == "TRACK" and self.songs:
+                i = deck["song_i"]
+                self.deck_load(d, (i + dx) % len(self.songs) if i >= 0 else (0 if dx > 0 else len(self.songs) - 1))
+            elif what == "VOL":
+                deck["vol"] = max(0, min(100, deck["vol"] + 5 * dx))
+            elif what == "FILTER":
+                deck["filt"] = max(-100, min(100, deck["filt"] + 10 * dx))
+            elif what == "TEMPO":
+                deck["bpm"] = max(60, min(200, deck["bpm"] + dx))
+            self.deck_apply(d)
+        self.dirty = True
+
+    def mix_pad(self, p):
+        """Y plays/stops deck A, A plays/stops deck B, X syncs tempo, B restarts the deck under the cursor"""
+        if self.engine is None:
+            return
+        cur = self.mix_row // len(MIX_ROWS)
+        if p in (0, 2):
+            self.deck_toggle(0 if p == 0 else 1)
+        elif p == 1:
+            other = 1 - cur
+            if self.decks[other]["song"] is not None:
+                self.decks[cur]["bpm"] = self.decks[other]["bpm"]
+                self.deck_apply(cur)
+        elif p == 3:
+            deck = self.decks[cur]
+            if deck["song"] is not None:
+                if deck["play"]:
+                    self.engine.sb_deck_play(cur, 1, 0, deck["song"].total)
+                deck["seen"] = -2
+        self.dirty = True
+
+    def deck_gain(self, d):
+        x = self.xfade / 100.0
+        side = min(1.0, (1.0 - x) * 2) if d == 0 else min(1.0, x * 2)
+        return int(256 * self.decks[d]["vol"] / 100.0 * side)
+
+    def deck_apply(self, d):
+        if self.engine is not None:
+            deck = self.decks[d]
+            self.engine.sb_deck_set(d, self.deck_gain(d), deck["filt"], deck["bpm"])
+
+    def deck_load(self, d, i):
+        """put a song on a deck: its sounds go to that deck's own slots, so both decks keep their sounds"""
+        deck = self.decks[d]
+        deck["song_i"] = i
+        deck["song"] = None
+        if self.engine is None:
+            return
+        self.engine.sb_deck_play(d, 0, 0, 0)
+        deck["play"] = False
+        try:
+            song = synthbox_song.load_song(self.songs[i])
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            step("deck %d: %s" % (d, e))
+            return
+        base, bufs = DECK_BASE[d], {}
+        used = {slot for _, slot, _, _ in song.events}
+        for slot in sorted(used):
+            data = self.lib_read(song.pads[slot]) if slot in song.pads else (self.play[slot] if slot < len(self.play) else None)
+            if not data or len(data) < 4:
+                continue
+            data = bytes(data)                          # little-endian 16-bit, like every pad
+            buf = (ctypes.c_int16 * (len(data) // 2)).from_buffer_copy(data[:len(data) // 2 * 2])
+            self.sdl.SDL_LockAudioDevice(self.dev)
+            self.engine.sb_load(base + slot, buf, len(buf))
+            self.sdl.SDL_UnlockAudioDevice(self.dev)
+            bufs[slot] = buf
+        old = self.deck_bufs[d]
+        self.deck_bufs[d] = bufs
+        del old
+        roots = {}
+        self.sdl.SDL_LockAudioDevice(self.dev)
+        self.engine.sb_deck_clear(d)
+        for st, slot, midi, vol in song.events:
+            if slot not in bufs:
+                continue
+            rate = 0
+            if midi is not None:
+                if slot not in roots:
+                    per = self.engine.sb_detect_period(base + slot) / 100.0
+                    roots[slot] = 69 + 12 * math.log2(RATE / per / 440.0) if per > 0 else None
+                r = roots[slot]
+                rate = int(65536 * max(1 / 64.0, min(16.0, 2 ** ((midi - (r if r is not None else 60.0)) / 12.0))))
+            self.engine.sb_deck_add(d, st, base + slot, rate, int(255 * max(0.0, min(1.0, vol))))
+        self.sdl.SDL_UnlockAudioDevice(self.dev)
+        deck["song"] = song
+        deck["bpm"] = song.bpm
+        deck["seen"] = -2
+        self.deck_apply(d)
+
+    def deck_toggle(self, d):
+        deck = self.decks[d]
+        if deck["song"] is None:
+            if not self.songs:
+                return
+            self.deck_load(d, deck["song_i"] if deck["song_i"] >= 0 else min(d, len(self.songs) - 1))
+            if deck["song"] is None:
+                return
+        if deck["play"]:
+            self.engine.sb_deck_play(d, 0, 0, 0)
+            deck["play"] = False
+        else:
+            if self.song_play:
+                self.song_stop()
+            self.deck_apply(d)
+            self.engine.sb_deck_play(d, 1, 0, deck["song"].total)
+            deck["play"] = True
+
+    def deck_poll(self):
+        for d, deck in enumerate(self.decks):
+            if not deck["play"]:
+                continue
+            pos = self.engine.sb_deck_pos(d)
+            if pos < 0:
+                deck["play"] = False
+                self.dirty = True
+            elif pos // 4 != deck["seen"] // 4:
+                deck["seen"] = pos
+                self.dirty = True
+
+    def draw_mix(self):
+        self.chrome("^ V ROW  < > SET  Y DECK A  A DECK B  X SYNC  L2 R2 FADE")
+        cols = [(16, OP_BLUE), (W // 2 + 8, OP_ORANGE)]
+        cw = W // 2 - 24
+        for d, (x0, col) in enumerate(cols):
+            deck = self.decks[d]
+            song = deck["song"]
+            self.fill(x0, 44, cw, 4, col)
+            self.text("DECK %s" % "AB"[d], x0, 56, col, 3)
+            state = "PLAY" if deck["play"] else ("READY" if song else "EMPTY")
+            self.text(state, x0 + cw - self.text_w(state, 2), 60, INK if deck["play"] else DIM, 2)
+            name = song.name if song else "NO TRACK"
+            self.text(name[:16], x0, 86, INK, 2)
+            if song:
+                self.text(self.song_folder_of(self.songs[deck["song_i"]])[:16], x0, 104, DIM, 2)
+                pos = max(0, self.engine.sb_deck_pos(d)) if deck["play"] and self.engine is not None else 0
+                ty = 124
+                for nm, start, steps, parts in song.sections:
+                    xx = x0 + cw * start // song.total
+                    w = max(2, cw * steps // song.total - 2)
+                    cur = start <= pos < start + steps and deck["play"]
+                    self.fill(xx, ty, w, 12, col if cur else (40, 40, 46))
+                self.fill(x0 + cw * pos // max(1, song.total), ty - 4, 2, 20, INK)
+                secs, tot = int(pos * 15.0 / max(1, deck["bpm"])), int(song.total * 15.0 / max(1, deck["bpm"]))
+                beat_on = deck["play"] and pos % 16 < 4
+                self.fill(x0, 146, 10, 10, col if beat_on else GRID)
+                self.text("%d:%02d / %d:%02d" % (secs // 60, secs % 60, tot // 60, tot % 60), x0 + 18, 146, DIM, 2)
+            for r, what in enumerate(MIX_ROWS):
+                y = 178 + r * 46
+                sel = self.mix_row == d * len(MIX_ROWS) + r
+                if sel:
+                    self.fill(x0 - 4, y - 6, cw + 8, 40, (30, 30, 36))
+                    self.fill(x0 - 4, y - 6, 3, 40, col)
+                self.text(what, x0 + 4, y, INK if sel else DIM, 2)
+                vx, vw = x0 + 96, cw - 104
+                if what == "TRACK":
+                    self.text(("< %s >" % (name[:12])) if sel else name[:14], vx, y, INK, 2)
+                elif what == "VOL":
+                    self.fill(vx, y + 4, vw, 8, GRID)
+                    self.fill(vx, y + 4, vw * deck["vol"] // 100, 8, col)
+                    self.text("%d" % deck["vol"], vx, y + 16, DIM, 2)
+                elif what == "FILTER":
+                    mid = vx + vw // 2
+                    self.fill(vx, y + 7, vw, 2, GRID)
+                    self.fill(mid - 1, y + 2, 2, 12, DIM)
+                    fx_ = mid + (vw // 2) * deck["filt"] // 100
+                    self.fill(min(mid, fx_), y + 4, abs(fx_ - mid) + 2, 8, col)
+                    lab = "LOW" if deck["filt"] < 0 else ("HIGH" if deck["filt"] > 0 else "OPEN")
+                    self.text("%s %d" % (lab, abs(deck["filt"])), vx, y + 16, DIM, 2)
+                else:
+                    orig = song.bpm if song else 0
+                    self.text("%d BPM" % deck["bpm"], vx, y, INK, 2)
+                    if song and deck["bpm"] != orig:
+                        self.text("WAS %d" % orig, vx, y + 16, DIM, 2)
+        # crossfader
+        fy, fx0, fw = 382, 80, W - 160
+        self.text("A", fx0 - 24, fy + 2, OP_BLUE, 3)
+        self.text("B", fx0 + fw + 12, fy + 2, OP_ORANGE, 3)
+        self.fill(fx0, fy + 8, fw, 4, GRID)
+        for k in range(11):
+            self.fill(fx0 + fw * k // 10, fy + 2, 1, 16, DIM)
+        hx = fx0 + fw * self.xfade // 100
+        self.fill(hx - 14, fy - 4, 28, 28, mix_color(OP_BLUE, OP_ORANGE, self.xfade / 100.0))
+        self.fill(hx - 1, fy - 4, 2, 28, BG)
+        self.text("L2 < CROSSFADE > R2", W // 2 - self.text_w("L2 < CROSSFADE > R2", 2) // 2, fy + 34, DIM, 2)
+        if self.engine is None:
+            self.text("MIX NEEDS THE C ENGINE", 16, 420, ALERT, 2)
         self.flush_and_present()
 
     def draw_lib(self):
@@ -2774,6 +3060,8 @@ class App:
             self.draw_seq()
         elif self.page == SONG_PAGE:
             self.draw_song()
+        elif self.page == MIX_PAGE:
+            self.draw_mix()
         else:
             self.draw_lib()
 
@@ -2901,6 +3189,8 @@ class App:
                     self.dirty = True
                 if self.song_play:
                     self.song_poll()
+                if self.engine is not None and any(d["play"] for d in self.decks):
+                    self.deck_poll()
                 if self.seq_on:
                     st = self.seq_step()
                     if st != self.seq_seen:
@@ -2960,6 +3250,8 @@ class App:
         if self.engine is not None:
             self.engine.sb_metro(0, self.bpm)
             self.engine.sb_seq(0, self.bpm)
+            for d in range(2):
+                self.engine.sb_deck_play(d, 0, 0, 0)
         if self.trims_changed:
             self.save_trims()
         if self.recording:

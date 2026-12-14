@@ -16,14 +16,14 @@
 #include <stdint.h>
 #include <string.h>
 
-#define SLOTS 32               /* 24 pads, slot 24 is the library preview, the rest spare */
-#define VOICES 16
+#define SLOTS 96               /* 24 pads, 24 library preview, 32-55 deck A, 64-87 deck B */
+#define VOICES 24
 #define SCOPE 512
 #define RATE 22050
 #define ONE_Q16 65536u
 
 typedef struct { const int16_t *data; int len; } Slot;
-typedef struct { int slot; uint64_t pos_q16; uint32_t step_q16; int active; unsigned age; int gain; } Voice;
+typedef struct { int slot; uint64_t pos_q16; uint32_t step_q16; int active; unsigned age; int gain; int bus; } Voice;
 
 static Slot slots[SLOTS];
 static Voice voices[VOICES];
@@ -43,7 +43,7 @@ static volatile int metro_beat = 0;   /* beats counted since switch-on */
 static int click_pos = -1, click_accent = 0;
 #define CLICK_LEN 660                 /* 30 ms */
 
-int sb_version(void) { return 9; }
+int sb_version(void) { return 10; }
 
 /* ---- master effect ------------------------------------------------------------------- */
 enum { FX_OFF, FX_LOFI, FX_VINYL, FX_CASSETTE, FX_FILTER, FX_DELAY, FX_REVERB,
@@ -429,6 +429,7 @@ static void start_voice(int pick, int slot, uint32_t step) {
     voices[pick].step_q16 = step;
     voices[pick].age = ++age_counter;
     voices[pick].gain = 256;
+    voices[pick].bus = 0;
     voices[pick].active = 1;
 }
 
@@ -575,6 +576,90 @@ static void song_tick(void) {
     }
 }
 
+/* ---- two DJ decks: each plays a song on its own bus, with gain, filter and tempo ---- */
+#define DECKS 2
+#define DECK_MAX 16384
+typedef struct {
+    SongEv ev[DECK_MAX];
+    int n, i, on, cur, bpm, gain, filt;
+    uint32_t next, end;
+    uint64_t acc;
+    float lp, hp_lp;
+} Deck;
+static Deck decks[DECKS];
+
+void sb_deck_clear(int d) { if (d < 0 || d >= DECKS) return; decks[d].on = 0; decks[d].n = 0; decks[d].cur = -1; }
+int sb_deck_add(int d, unsigned step, int slot, unsigned step_q16, int gain) {
+    if (d < 0 || d >= DECKS) return 0;
+    Deck *k = &decks[d];
+    if (k->n >= DECK_MAX || slot < 0 || slot >= SLOTS) return 0;
+    if (k->n && step < k->ev[k->n - 1].step) return 0;
+    SongEv *e = &k->ev[k->n++];
+    e->step = step; e->slot = (uint8_t)slot;
+    e->step_q16 = step_q16 ? step_q16 : ONE_Q16;
+    e->gain = (uint8_t)(gain < 0 ? 0 : (gain > 255 ? 255 : gain));
+    return 1;
+}
+void sb_deck_set(int d, int gain_q8, int filt, int bpm) {
+    if (d < 0 || d >= DECKS) return;
+    decks[d].gain = gain_q8 < 0 ? 0 : (gain_q8 > 512 ? 512 : gain_q8);
+    decks[d].filt = filt < -100 ? -100 : (filt > 100 ? 100 : filt);
+    decks[d].bpm = bpm < 30 ? 30 : (bpm > 300 ? 300 : bpm);
+}
+void sb_deck_play(int d, int on, unsigned from_step, unsigned end_step) {
+    if (d < 0 || d >= DECKS) return;
+    Deck *k = &decks[d];
+    if (on) {
+        k->end = end_step; k->next = from_step; k->i = 0;
+        while (k->i < k->n && k->ev[k->i].step < from_step) k->i++;
+        k->acc = ~(uint64_t)0 >> 1; k->cur = -1; k->on = 1;
+    } else {
+        k->on = 0; k->cur = -1;
+        for (int v = 0; v < VOICES; v++) if (voices[v].bus == d + 1) voices[v].active = 0;
+    }
+}
+int sb_deck_pos(int d) {
+    if (d < 0 || d >= DECKS || !decks[d].on) return -1;
+    return decks[d].cur < 0 ? (int)decks[d].next : decks[d].cur;
+}
+static void deck_tick(int d) {
+    Deck *k = &decks[d];
+    uint64_t period_q16 = ((uint64_t)RATE * 15u << 16) / (unsigned)(k->bpm > 0 ? k->bpm : 120);
+    k->acc += 65536u;
+    if (k->acc < period_q16) return;
+    k->acc = k->acc >= 2 * period_q16 ? 0 : k->acc - period_q16;
+    uint32_t step = k->next++;
+    if (step >= k->end) { k->on = 0; k->cur = -1; return; }
+    k->cur = (int)step;
+    while (k->i < k->n && k->ev[k->i].step <= step) {
+        SongEv *e = &k->ev[k->i];
+        if (e->step == step && slots[e->slot].data && slots[e->slot].len > 0) {
+            int pick = pick_voice(e->slot, e->step_q16 == ONE_Q16);
+            start_voice(pick, e->slot, e->step_q16);
+            voices[pick].gain = e->gain + (e->gain >> 7);
+            voices[pick].bus = d + 1;
+        }
+        k->i++;
+    }
+}
+static int32_t deck_mix(int d, int32_t x) {
+    Deck *k = &decks[d];
+    float y = (float)x;
+    if (k->filt < 0) {                                   /* turn left: low-pass, darker */
+        float a = 1.0f - 0.97f * (float)(-k->filt) / 100.0f;
+        k->lp += a * (y - k->lp);
+        y = k->lp;
+    } else if (k->filt > 0) {                            /* turn right: high-pass, thinner */
+        float a = 0.003f + 0.25f * (float)k->filt / 100.0f;
+        k->hp_lp += a * (y - k->hp_lp);
+        y = y - k->hp_lp;
+    } else {
+        k->lp = y; k->hp_lp = 0.0f;
+    }
+    if (!(y > -1e7f && y < 1e7f)) { y = 0; k->lp = 0; k->hp_lp = 0; }
+    return (int32_t)(y * (float)k->gain / 256.0f);
+}
+
 void sb_set_volume(int q8) { volume_q8 = q8 < 0 ? 0 : (q8 > 256 ? 256 : q8); }
 
 int sb_active(void) {
@@ -682,9 +767,10 @@ void sb_callback(void *userdata, uint8_t *stream, int len) {
     int peak = 0;
     if (fx_type != fx_prev_type) { fx_reset(); fx_prev_type = fx_type; }
     for (int i = 0; i < n; i++) {
-        int32_t acc = 0;
+        int32_t acc = 0, bus[DECKS + 1] = {0, 0, 0};
         if (seq_on) seq_tick();
         if (song_on) song_tick();
+        for (int d = 0; d < DECKS; d++) if (decks[d].on) deck_tick(d);
         for (int v = 0; v < VOICES; v++) {
             Voice *vo = &voices[v];
             if (!vo->active) continue;
@@ -700,9 +786,11 @@ void sb_callback(void *userdata, uint8_t *stream, int len) {
                 int b = idx + 1 < s->len ? s->data[idx + 1] : 0;
                 smp = a + (int)(((int64_t)(b - a) * frac) >> 16);
             }
-            acc += vo->gain == 256 ? smp : (smp * vo->gain) >> 8;
+            bus[vo->bus] += vo->gain == 256 ? smp : (smp * vo->gain) >> 8;
             vo->pos_q16 += vo->step_q16;
         }
+        acc = bus[0];
+        for (int d = 0; d < DECKS; d++) if (bus[d + 1] || decks[d].on) acc += deck_mix(d, bus[d + 1]);
         acc = (acc * vol) >> 8;
         if (fx_type != FX_OFF) {
             float yv = fx_process((float)acc / 32768.0f) * 32768.0f;

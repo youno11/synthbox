@@ -1,0 +1,179 @@
+{
+ "name": "BOSS FIGHT",
+ "bpm": 140,
+ "pads": {
+  "5Y": "01 KICKS/003 KICK DIRTY.wav",
+  "5X": "04 HATS/003 HAT OPEN.wav",
+  "5A": "05 PERC/002 PERC RIM.wav",
+  "5B": "07 BASS/001 BASS ACID A1.wav",
+  "3Y": "START/16_acid_square.wav",
+  "3X": "10 FX/004 FX LASER.wav",
+  "3A": "10 FX/005 FX GLITCH.wav",
+  "6B": "11 CHILDHOOD/001 FIGHT VOICE.wav",
+  "6A": "11 CHILDHOOD/007 PLAYGROUND 2.wav",
+  "4A": "10 FX/003 FX IMPACT.wav"
+ },
+ "parts": {
+  "beat": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "5Y",
+     "hits": "x...x...x...x.x."
+    },
+    {
+     "pad": "5X",
+     "hits": "..x...x...x...x.",
+     "vol": 70
+    },
+    {
+     "pad": "5A",
+     "hits": "....x.......x..x",
+     "vol": 85
+    },
+    {
+     "pad": "5B",
+     "hits": "x..x..x...x..x..",
+     "vol": 85
+    }
+   ]
+  },
+  "riff": {
+   "lanes": [
+    {
+     "pad": "3Y",
+     "notes": "A2 A2 A2 C3 A2 A2 F2 E2",
+     "step": 2,
+     "vol": 70
+    }
+   ]
+  },
+  "zap": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "3X",
+     "hits": "x",
+     "vol": 70
+    },
+    {
+     "pad": "3A",
+     "hits": "................................x",
+     "vol": 70
+    }
+   ]
+  },
+  "hit": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x",
+     "vol": 90
+    }
+   ]
+  },
+  "fight": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "6B",
+     "hits": "x",
+     "vol": 100
+    }
+   ]
+  },
+  "yard": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "6A",
+     "hits": "x",
+     "vol": 50
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "INTRO",
+   "bars": 8,
+   "play": [
+    "beat"
+   ],
+   "fx": [
+    "HP FILTER",
+    55,
+    30
+   ]
+  },
+  {
+   "name": "FIGHT",
+   "bars": 16,
+   "play": [
+    "hit",
+    "beat",
+    "zap"
+   ],
+   "fx": [
+    "DISTORTION",
+    45,
+    50
+   ]
+  },
+  {
+   "name": "RIFF",
+   "bars": 16,
+   "play": [
+    "beat",
+    "riff",
+    "zap"
+   ],
+   "fx": [
+    "SLICER",
+    40,
+    80
+   ]
+  },
+  {
+   "name": "BREAK",
+   "bars": 4,
+   "play": [
+    "fight",
+    "yard"
+   ],
+   "fx": [
+    "REVERB",
+    60,
+    45
+   ]
+  },
+  {
+   "name": "FINAL",
+   "bars": 16,
+   "play": [
+    "hit",
+    "beat",
+    "riff",
+    "zap"
+   ],
+   "fx": [
+    "DISTORTION",
+    55,
+    50
+   ]
+  },
+  {
+   "name": "END",
+   "bars": 2,
+   "play": [
+    "hit"
+   ],
+   "fx": [
+    "REVERB",
+    70,
+    50
+   ]
+  }
+ ]
+}

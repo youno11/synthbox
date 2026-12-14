@@ -1,0 +1,207 @@
+{
+ "name": "FIRST LIGHT",
+ "bpm": 88,
+ "pads": {
+  "4Y": "START/20_sub_drone.wav",
+  "4X": "START/19_tape_chord.wav",
+  "4A": "09 KEYS/015 KEYS PAD D MIN9.wav",
+  "4B": "09 KEYS/005 KEYS PAD E MIN7.wav",
+  "3B": "09 KEYS/013 KEYS MUSICBOX C5.wav",
+  "1Y": "01 KICKS/015 KICK DEEP.wav",
+  "1A": "05 PERC/002 PERC RIM.wav",
+  "1B": "05 PERC/005 PERC SHAKER.wav",
+  "2X": "07 BASS/004 BASS SUB C2.wav",
+  "6A": "11 CHILDHOOD/006 PLAYGROUND 1.wav",
+  "2B": "START/22_vinyl_crackle.wav"
+ },
+ "parts": {
+  "drone": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "4Y",
+     "hits": "x",
+     "vol": 70
+    }
+   ]
+  },
+  "tape": {
+   "len": 128,
+   "lanes": [
+    {
+     "pad": "4X",
+     "hits": "x",
+     "vol": 60
+    }
+   ]
+  },
+  "pads": {
+   "len": 128,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x...",
+     "step": 32,
+     "vol": 55
+    },
+    {
+     "pad": "4B",
+     "hits": "..x.",
+     "step": 32,
+     "vol": 55
+    }
+   ]
+  },
+  "box": {
+   "lanes": [
+    {
+     "pad": "3B",
+     "notes": "E5 . A5 . . . G5 . E5 . D5 . . . . .  C5 . E5 . . . D5 . B4 . A4 . . . . .",
+     "step": 2,
+     "vol": 55
+    }
+   ]
+  },
+  "beat": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x.........x.....x...............",
+     "vol": 70
+    },
+    {
+     "pad": "1A",
+     "hits": "........x...............x.....x.",
+     "vol": 45
+    },
+    {
+     "pad": "1B",
+     "hits": "xoxoxoxoxoxoxoxoxoxoxoxoxoxoxoxo",
+     "vol": 30
+    }
+   ]
+  },
+  "bass": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": "D2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  E2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  G1 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  E2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .",
+     "vol": 75
+    }
+   ]
+  },
+  "yard": {
+   "len": 160,
+   "lanes": [
+    {
+     "pad": "6A",
+     "hits": "x",
+     "vol": 45
+    }
+   ]
+  },
+  "dust": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "2B",
+     "hits": "x",
+     "vol": 40
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "DAWN",
+   "bars": 8,
+   "play": [
+    "drone",
+    "tape",
+    "dust"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    45,
+    45
+   ]
+  },
+  {
+   "name": "BOX",
+   "bars": 16,
+   "play": [
+    "drone",
+    "pads",
+    "box",
+    "dust"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    40,
+    50
+   ]
+  },
+  {
+   "name": "WALK",
+   "bars": 24,
+   "play": [
+    "pads",
+    "box",
+    "beat",
+    "bass",
+    "dust"
+   ],
+   "fx": [
+    "CHORUS",
+    45,
+    45
+   ]
+  },
+  {
+   "name": "YARD",
+   "bars": 16,
+   "play": [
+    "pads",
+    "beat",
+    "bass",
+    "yard"
+   ],
+   "fx": [
+    "VINYL",
+    35,
+    45
+   ]
+  },
+  {
+   "name": "BOX 2",
+   "bars": 16,
+   "play": [
+    "pads",
+    "box",
+    "beat",
+    "bass",
+    "yard"
+   ],
+   "fx": [
+    "CHORUS",
+    50,
+    50
+   ]
+  },
+  {
+   "name": "FADE",
+   "bars": 8,
+   "play": [
+    "drone",
+    "box",
+    "yard"
+   ],
+   "fx": [
+    "REVERB",
+    70,
+    55
+   ]
+  }
+ ]
+}

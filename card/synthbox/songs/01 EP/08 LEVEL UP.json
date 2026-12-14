@@ -1,0 +1,318 @@
+{
+ "name": "LEVEL UP",
+ "bpm": 145,
+ "pads": {
+  "1Y": "01 KICKS/006 KICK PUNCH.wav",
+  "1X": "03 CLAPS/003 CLAP SNAP.wav",
+  "1A": "04 HATS/001 HAT CLOSED.wav",
+  "1B": "02 SNARES/004 SNARE TIGHT.wav",
+  "3Y": "START/16_acid_square.wav",
+  "3B": "09 KEYS/013 KEYS MUSICBOX C5.wav",
+  "2X": "07 BASS/001 BASS ACID A1.wav",
+  "2B": "08 SYNTH/005 SYN PLUCK E4.wav",
+  "4B": "10 FX/001 FX RISER.wav",
+  "3X": "10 FX/004 FX LASER.wav",
+  "4A": "10 FX/003 FX IMPACT.wav",
+  "6B": "11 CHILDHOOD/001 FIGHT VOICE.wav"
+ },
+ "parts": {
+  "drums": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x...x...x...x...x...x...x...x...x...x...x...x...x...x...x...x..."
+    },
+    {
+     "pad": "1X",
+     "hits": "....x.......x.......x.......x.......x.......x.......x.......x..."
+    },
+    {
+     "pad": "1A",
+     "hits": "..x...x...x...x...x...x...x...x...x...x...x...x...x...x...x...x.",
+     "vol": 70
+    },
+    {
+     "pad": "1B",
+     "hits": "............................................................xxxx",
+     "vol": 80
+    }
+   ]
+  },
+  "arp": {
+   "lanes": [
+    {
+     "pad": "3Y",
+     "notes": "C4 E4 G4 C5 G4 E4 C4 E4 C4 E4 G4 C5 G4 E4 C4 E4 A3 C4 E4 A4 E4 C4 A3 C4 A3 C4 E4 A4 E4 C4 A3 C4 F3 A3 C4 F4 C4 A3 F3 A3 F3 A3 C4 F4 C4 A3 F3 A3 G3 B3 D4 G4 D4 B3 G3 B3 G3 B3 D4 G4 D4 B3 G3 B3",
+     "vol": 42
+    }
+   ]
+  },
+  "lead": {
+   "lanes": [
+    {
+     "pad": "2B",
+     "notes": "E5 . G5 . A5 G5 E5 .  C5 . E5 . G5 . E5 .  F5 . A5 . C6 A5 G5 .  D5 . G5 . B5 . G5 .",
+     "step": 2,
+     "vol": 70
+    }
+   ]
+  },
+  "box": {
+   "lanes": [
+    {
+     "pad": "3B",
+     "notes": "E5 . G5 . A5 G5 E5 .  C5 . E5 . G5 . E5 .  F5 . A5 . C6 A5 G5 .  D5 . G5 . B5 . G5 .",
+     "step": 2,
+     "vol": 70
+    }
+   ]
+  },
+  "bass": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": "C2 C3 C2 C3 C2 C3 C2 C3  A1 A2 A1 A2 A1 A2 A1 A2  F1 F2 F1 F2 F1 F2 F1 F2  G1 G2 G1 G2 G1 G2 G1 G2",
+     "step": 2,
+     "vol": 72
+    }
+   ]
+  },
+  "roll4": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1B",
+     "hits": "x...x...x...x...",
+     "vol": 70
+    }
+   ]
+  },
+  "roll8": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1B",
+     "hits": "x.x.x.x.x.x.x.x.",
+     "vol": 80
+    }
+   ]
+  },
+  "roll16": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1B",
+     "hits": "xxxxxxxxxxxxxxxx",
+     "vol": 90
+    }
+   ]
+  },
+  "kick4": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x...x...x...x...",
+     "vol": 80
+    }
+   ]
+  },
+  "rise": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4B",
+     "hits": "x",
+     "vol": 90
+    }
+   ]
+  },
+  "zap": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "3X",
+     "hits": "x",
+     "vol": 60
+    }
+   ]
+  },
+  "drop": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x"
+    },
+    {
+     "pad": "6B",
+     "hits": "x"
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "INTRO",
+   "bars": 8,
+   "play": [
+    "box"
+   ],
+   "fx": [
+    "FILTER",
+    40,
+    30
+   ]
+  },
+  {
+   "name": "BUILD",
+   "bars": 4,
+   "play": [
+    "arp",
+    "roll4",
+    "kick4",
+    "rise"
+   ],
+   "fx": [
+    "HP FILTER",
+    30,
+    30
+   ]
+  },
+  {
+   "name": "BUILD 2",
+   "bars": 2,
+   "play": [
+    "arp",
+    "roll8"
+   ],
+   "fx": [
+    "HP FILTER",
+    50,
+    35
+   ]
+  },
+  {
+   "name": "BUILD 3",
+   "bars": 1,
+   "play": [
+    "roll16"
+   ],
+   "fx": [
+    "HP FILTER",
+    70,
+    40
+   ]
+  },
+  {
+   "name": "GAP",
+   "bars": 1,
+   "play": []
+  },
+  {
+   "name": "DROP",
+   "bars": 16,
+   "play": [
+    "drop",
+    "drums",
+    "arp",
+    "lead",
+    "bass",
+    "zap"
+   ],
+   "fx": [
+    "TREMOLO",
+    10,
+    60
+   ]
+  },
+  {
+   "name": "BREAK",
+   "bars": 8,
+   "play": [
+    "box",
+    "bass"
+   ],
+   "fx": [
+    "SLICER",
+    40,
+    70
+   ]
+  },
+  {
+   "name": "BUILD 4",
+   "bars": 4,
+   "play": [
+    "arp",
+    "roll4",
+    "kick4",
+    "rise"
+   ],
+   "fx": [
+    "HP FILTER",
+    30,
+    30
+   ]
+  },
+  {
+   "name": "BUILD 5",
+   "bars": 2,
+   "play": [
+    "arp",
+    "roll8"
+   ],
+   "fx": [
+    "HP FILTER",
+    50,
+    35
+   ]
+  },
+  {
+   "name": "BUILD 6",
+   "bars": 1,
+   "play": [
+    "roll16"
+   ],
+   "fx": [
+    "HP FILTER",
+    70,
+    40
+   ]
+  },
+  {
+   "name": "GAP 2",
+   "bars": 1,
+   "play": []
+  },
+  {
+   "name": "DROP 2",
+   "bars": 16,
+   "play": [
+    "drop",
+    "drums",
+    "arp",
+    "lead",
+    "bass",
+    "zap"
+   ],
+   "fx": [
+    "CRUSHER",
+    30,
+    40
+   ]
+  },
+  {
+   "name": "OUT",
+   "bars": 4,
+   "play": [
+    "box"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    50,
+    45
+   ]
+  }
+ ]
+}

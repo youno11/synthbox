@@ -205,15 +205,216 @@ SONGS.append({"file": "08 LEVEL UP", "name": "LEVEL UP", "bpm": 145,
                sec("OUT", 4, ["box"], ["TAPE ECHO", 50, 45])]})
 
 
+# ---------------------------------------------------------------------------------------------
+# helpers for the long tracks
+def hits(n, on, soft=(), every=16):
+    """a hit string of n steps: `on` and `soft` are step numbers inside each `every`-step group"""
+    out = []
+    for k in range(n):
+        m = k % every
+        out.append("x" if m in on else ("o" if m in soft else "."))
+    return "".join(out)
+
+
+def notes_line(seq, gap=0):
+    """notes with `gap` rests after each one"""
+    return " ".join(sum([[n] + ["."] * gap for n in seq], []))
+
+
+for s_ in SONGS:
+    s_["folder"] = "01 EP"
+
+# ---------------------------------------------------------------------------------------------
+# 02 AMBIENT: five long, warm, early-90s style ambient beat tracks with a childhood glow
+DRONE, TAPECHORD, WARMPAD, REVSWELL, CRUSHVOX = "START/20_sub_drone.wav", "START/19_tape_chord.wav", "START/17_warm_pad.wav", "START/21_reverse_swell.wav", "START/24_crushed_vox.wav"
+ORGAN = "09 KEYS/034 KEYS ORGAN A4.wav"
+SUB = "07 BASS/004 BASS SUB C2.wav"
+PAD_AM7 = "09 KEYS/010 KEYS PAD A MAJ7.wav"
+GHOSTBREAK = {"len": 32, "lanes": [
+    {"pad": "1Y", "hits": "x.....x...x.....x.........x.....", "vol": 80},
+    {"pad": "1X", "hits": "....x..o....x.......x..o....x..o", "vol": 55},
+    {"pad": "1B", "hits": "x.x.x.x.x.x.x.x.x.x.x.x.x.xxx.x.", "vol": 35}]}
+
+SONGS.append({"folder": "02 AMBIENT", "file": "01 FIRST LIGHT", "name": "FIRST LIGHT", "bpm": 88,
+  "pads": {"4Y": DRONE, "4X": TAPECHORD, "4A": PAD_DM9, "4B": PAD_EM7, "3B": BOX, "1Y": K_DEEP, "1A": RIM, "1B": SHAKER, "2X": SUB, "6A": PLAY1, "2B": CRACKLE},
+  "parts": {"drone": once("4Y", 70, 64), "tape": once("4X", 60, 128),
+            "pads": {"len": 128, "lanes": [{"pad": "4A", "hits": "x...", "step": 32, "vol": 55}, {"pad": "4B", "hits": "..x.", "step": 32, "vol": 55}]},
+            "box": {"lanes": [{"pad": "3B", "notes": "E5 . A5 . . . G5 . E5 . D5 . . . . .  C5 . E5 . . . D5 . B4 . A4 . . . . .", "step": 2, "vol": 55}]},
+            "beat": {"len": 32, "lanes": [{"pad": "1Y", "hits": "x.........x.....x...............", "vol": 70},
+                                          {"pad": "1A", "hits": "........x...............x.....x.", "vol": 45},
+                                          {"pad": "1B", "hits": "xoxoxoxoxoxoxoxoxoxoxoxoxoxoxoxo", "vol": 30}]},
+            "bass": {"lanes": [{"pad": "2X", "notes": "D2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  E2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  G1 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  E2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .", "vol": 75}]},
+            "yard": once("6A", 45, 160), "dust": once("2B", 40, 64)},
+  "sections": [sec("DAWN", 8, ["drone", "tape", "dust"], ["TAPE ECHO", 45, 45]),
+               sec("BOX", 16, ["drone", "pads", "box", "dust"], ["TAPE ECHO", 40, 50]),
+               sec("WALK", 24, ["pads", "box", "beat", "bass", "dust"], ["CHORUS", 45, 45]),
+               sec("YARD", 16, ["pads", "beat", "bass", "yard"], ["VINYL", 35, 45]),
+               sec("BOX 2", 16, ["pads", "box", "beat", "bass", "yard"], ["CHORUS", 50, 50]),
+               sec("FADE", 8, ["drone", "box", "yard"], ["REVERB", 70, 55])]})
+
+SONGS.append({"folder": "02 AMBIENT", "file": "02 SCHOOL BUS", "name": "SCHOOL BUS", "bpm": 96,
+  "pads": {"1Y": K_DEEP, "1X": SN_LOFI, "1B": H_TICK, "4B": EPIANO, "4Y": BELL, "2X": SUB, "6A": PLAY2, "4A": WARMPAD},
+  "parts": {"break": GHOSTBREAK,
+            "keys": {"lanes": [{"pad": "4B", "notes": "A3 . . . . . . .  F3 . . . . . . .  C4 . . . . . . .  G3 . . . . . . .", "step": 4, "vol": 55},
+                               {"pad": "4B", "notes": "C4 . . . . . . .  A3 . . . . . . .  E4 . . . . . . .  B3 . . . . . . .", "step": 4, "vol": 45},
+                               {"pad": "4B", "notes": "E4 . . . . . . .  C4 . . . . . . .  G4 . . . . . . .  D4 . . . . . . .", "step": 4, "vol": 40}]},
+            "bass": {"lanes": [{"pad": "2X", "notes": "A1 . . . . . A1 .  F1 . . . . . F1 .  C2 . . . . . C2 .  G1 . . . . . G1 .", "step": 4, "vol": 80}]},
+            "bells": {"lanes": [{"pad": "4Y", "notes": "E5 . C5 . A4 . . .  . . . . . . . .  G5 . E5 . C5 . . .  B4 . . . D5 . . .", "step": 4, "vol": 40}]},
+            "warm": once("4A", 55, 64), "bus": once("6A", 50, 192)},
+  "sections": [sec("STOP", 8, ["warm", "bus", "keys"], ["CASSETTE", 25, 35]),
+               sec("RIDE", 24, ["break", "keys", "bass"], ["VINYL", 35, 45]),
+               sec("WINDOW", 16, ["keys", "bells", "bass", "bus"], ["CHORUS", 50, 45]),
+               sec("RIDE 2", 24, ["break", "keys", "bass", "bells"], ["VINYL", 40, 50]),
+               sec("HOME", 18, ["keys", "bells", "bus"], ["TAPE ECHO", 45, 50])]})
+
+SONGS.append({"folder": "02 AMBIENT", "file": "03 DACHA RAIN", "name": "DACHA RAIN", "bpm": 82,
+  "pads": {"2B": CRACKLE, "4A": WARMPAD, "3A": FMBELL, "4Y": BELL, "6B": CAT1, "6X": CAT2, "1Y": K_DEEP, "1B": SHAKER, "4X": PAD_AM7, "4B": PAD_EM7},
+  "parts": {"rain": once("2B", 70, 48), "warm": once("4A", 60, 48),
+            "chords": {"len": 128, "lanes": [{"pad": "4X", "hits": "x...", "step": 32, "vol": 45}, {"pad": "4B", "hits": "..x.", "step": 32, "vol": 50}]},
+            "drops": {"lanes": [{"pad": "4Y", "notes": ". . . . E5 . . . . . . . . . . .  . . A4 . . . . . . . C5 . . . . .  . . . . . . G4 . . . . . . . . .  . E5 . . . . . . . . . . D5 . . .", "vol": 40}]},
+            "fm": {"len": 96, "lanes": [{"pad": "3A", "hits": "x", "vol": 45}]},
+            "soft": {"len": 32, "lanes": [{"pad": "1Y", "hits": "x...............x.........x.....", "vol": 60},
+                                          {"pad": "1B", "hits": "..x...x...x...x...x...x...x...x.", "vol": 30}]},
+            "cat": once("6B", 60, 160), "cat2": once("6X", 60, 160)},
+  "sections": [sec("RAIN", 12, ["rain", "warm", "drops"], ["REVERB", 60, 45]),
+               sec("PORCH", 20, ["rain", "chords", "drops", "fm"], ["PHASER", 30, 40]),
+               sec("TEA", 24, ["rain", "chords", "drops", "soft", "cat"], ["CHORUS", 45, 45]),
+               sec("NIGHT", 24, ["rain", "warm", "drops", "fm", "soft", "cat2"], ["TAPE ECHO", 45, 50]),
+               sec("SLEEP", 12, ["rain", "warm", "cat"], ["REVERB", 75, 55])]})
+
+SONGS.append({"folder": "02 AMBIENT", "file": "04 TV SNOW", "name": "TV SNOW", "bpm": 100,
+  "pads": {"6X": DREAMS[0], "6Y": DREAMS[1], "5X": DREAMS[2], "5Y": DREAMS[3], "4A": CRUSHVOX, "2B": CRACKLE, "1Y": K_DEEP, "1A": CLAP_WIDE, "1B": H_TICK, "4B": REVSWELL, "2X": SUB},
+  "parts": {"dreams": {"len": 256, "lanes": [{"pad": "6X", "hits": "x...", "step": 64, "vol": 80}, {"pad": "6Y", "hits": ".x..", "step": 64, "vol": 80},
+                                             {"pad": "5X", "hits": "..x.", "step": 64, "vol": 85}, {"pad": "5Y", "hits": "...x", "step": 64, "vol": 85}]},
+            "snow": once("2B", 75, 64),
+            "vox": {"len": 64, "lanes": [{"pad": "4A", "hits": "x", "vol": 40}]},
+            "swell": {"len": 64, "lanes": [{"pad": "4B", "hits": "." * 48 + "x", "vol": 50}]},
+            "beat": {"len": 16, "lanes": [{"pad": "1Y", "hits": "x.......x.x.....", "vol": 70}, {"pad": "1A", "hits": "....x.......x...", "vol": 50},
+                                          {"pad": "1B", "hits": "x.x.x.x.x.x.x.xx", "vol": 35}]},
+            "bass": {"lanes": [{"pad": "2X", "notes": "C2 . . . . . . . . . . . . . . .  A1 . . . . . . . . . . . . . . .  F1 . . . . . . . . . . . . . . .  G1 . . . . . . . . . . . . . . .", "vol": 75}]}},
+  "sections": [sec("SNOW", 8, ["snow", "vox", "swell"], ["LO-FI", 40, 45]),
+               sec("CHANNEL 1", 32, ["dreams", "snow"], ["CASSETTE", 25, 40]),
+               sec("CHANNEL 2", 32, ["dreams", "beat", "bass"], ["VINYL", 35, 45]),
+               sec("STATIC", 8, ["snow", "vox", "swell"], ["RING MOD", 25, 40]),
+               sec("CHANNEL 3", 16, ["dreams", "beat", "bass", "snow"], ["CHORUS", 45, 45]),
+               sec("OFF", 4, ["snow"], ["LO-FI", 60, 40])]})
+
+SONGS.append({"folder": "02 AMBIENT", "file": "05 LAST SUMMER", "name": "LAST SUMMER", "bpm": 90,
+  "pads": {"3B": BOX, "4B": ORGAN, "2X": SUB, "1Y": K_DEEP, "1X": SN_LOFI, "1B": H_TICK, "4A": WARMPAD, "4Y": BELL, "6A": PLAY1, "6B": CAT1, "2B": CRACKLE},
+  "parts": {"ostinato": {"lanes": [{"pad": "3B", "notes": "A4 C5 E5 C5 A4 C5 E5 C5  F4 A4 C5 A4 F4 A4 C5 A4  C5 E5 G5 E5 C5 E5 G5 E5  G4 B4 D5 B4 G4 B4 D5 B4", "step": 2, "vol": 45}]},
+            "organ": {"lanes": [{"pad": "4B", "notes": "A3 . . . . . . .  F3 . . . . . . .  C4 . . . . . . .  G3 . . . . . . .", "step": 8, "vol": 40},
+                                {"pad": "4B", "notes": "E4 . . . . . . .  C4 . . . . . . .  G4 . . . . . . .  D4 . . . . . . .", "step": 8, "vol": 35}]},
+            "bass": {"lanes": [{"pad": "2X", "notes": "A1 . . . . . . . . . . . A1 . . .  F1 . . . . . . . . . . . F1 . . .  C2 . . . . . . . . . . . C2 . . .  G1 . . . . . . . . . . . G1 . . .", "step": 2, "vol": 80}]},
+            "break": GHOSTBREAK,
+            "bells": {"lanes": [{"pad": "4Y", "notes": "E5 . . . D5 . . . C5 . . . . . . .  A4 . . . C5 . . . G4 . . . . . . .", "step": 4, "vol": 35}]},
+            "warm": once("4A", 55, 64), "dust": once("2B", 40, 64), "yard": once("6A", 50, 160), "cat": once("6B", 65, 160)},
+  "sections": [sec("JUNE", 8, ["ostinato", "warm", "dust"], ["TAPE ECHO", 40, 45]),
+               sec("JULY", 16, ["ostinato", "organ", "dust"], ["CHORUS", 45, 45]),
+               sec("RIVER", 24, ["ostinato", "organ", "bass", "break"], ["VINYL", 35, 45]),
+               sec("BIKES", 24, ["ostinato", "organ", "bass", "break", "bells", "yard"], ["CHORUS", 50, 50]),
+               sec("AUGUST", 24, ["organ", "bass", "bells", "yard"], ["TAPE ECHO", 50, 55]),
+               sec("SEPTEMBER", 16, ["ostinato", "warm", "cat"], ["REVERB", 70, 55])]})
+
+# ---------------------------------------------------------------------------------------------
+# 03 FAST TECHNO: five driving tracks at 145-160 BPM, each over three minutes
+STAB, METAL, RATCHET, STUTTER, ACID_ACC = "08 SYNTH/010 SYN STAB A SUS2.wav", "START/12_metal_fm.wav", "START/11_ratchet_clicks.wav", "START/10_stutter_snare.wav", "START/14_acid_accent.wav"
+K_CRUSH, H_CRUSH, CONGA, TOM = "01 KICKS/001 KICK CRUSH.wav", "04 HATS/008 HAT CRUSH.wav", "05 PERC/006 PERC CONGA.wav", "05 PERC/003 PERC TOM.wav"
+REESE = "07 BASS/006 BASS REESE D2.wav"
+FOUR = {"pad": "1Y", "hits": "x...x...x...x..."}
+
+
+def techno(kick, extra_lanes, len_=16):
+    return {"len": len_, "lanes": [dict(kick)] + extra_lanes}
+
+
+SONGS.append({"folder": "03 FAST TECHNO", "file": "01 RUSH HOUR", "name": "RUSH HOUR", "bpm": 148,
+  "pads": {"1Y": K_DIRTY, "1X": C_SNAP, "1A": H_CLOSED, "1B": H_OPEN, "2X": SUB, "3A": METAL, "3X": STAB, "4B": RISER, "4A": IMPACT},
+  "parts": {"kick": {"len": 16, "lanes": [FOUR]},
+            "rumble": {"lanes": [{"pad": "2X", "notes": ". . A1 . . . A1 . . . A1 . . . A1 .", "vol": 45}]},
+            "hats": {"len": 16, "lanes": [{"pad": "1A", "hits": "xoxoxoxoxoxoxoxo", "vol": 45}, {"pad": "1B", "hits": "..x...x...x...x.", "vol": 60}]},
+            "clap": {"len": 16, "lanes": [{"pad": "1X", "hits": "....x.......x...", "vol": 75}]},
+            "metal": {"len": 16, "lanes": [{"pad": "3A", "hits": "...x..x....x..x.", "vol": 45}]},
+            "stab": {"len": 12, "lanes": [{"pad": "3X", "hits": "x.....x..x..", "vol": 55}]},
+            "rise": once("4B", 85), "hit": once("4A", 90)},
+  "sections": [sec("ENGINE", 16, ["kick", "rumble", "hats"], ["HP FILTER", 35, 30]),
+               sec("PLATFORM", 16, ["kick", "rumble", "hats", "clap", "metal"], ["DISTORTION", 30, 45]),
+               sec("EXPRESS", 32, ["hit", "kick", "rumble", "hats", "clap", "metal", "stab"], ["DISTORTION", 40, 50]),
+               sec("TUNNEL", 8, ["stab", "rise", "hats"], ["TAPE ECHO", 50, 55]),
+               sec("EXPRESS 2", 32, ["hit", "kick", "rumble", "hats", "clap", "metal", "stab"], ["SLICER", 30, 60]),
+               sec("ARRIVAL", 12, ["kick", "hats"], ["HP FILTER", 60, 35])]})
+
+ACIDLINE = "A1 A1 A2 A1 C2 A1 A2 E2  A1 A1 G2 A1 C2 D2 A2 A1"
+SONGS.append({"folder": "03 FAST TECHNO", "file": "02 ACID RAIN", "name": "ACID RAIN", "bpm": 150,
+  "pads": {"1Y": K_PUNCH, "1X": C_SNAP, "1A": H_CLOSED, "1B": H_OPEN, "2X": ACID, "2B": ACID_ACC, "4B": RISER, "4A": IMPACT, "2A": CRACKLE},
+  "parts": {"kick": {"len": 16, "lanes": [FOUR]},
+            "hats": {"len": 16, "lanes": [{"pad": "1A", "hits": "x.xxx.xxx.xxx.xx", "vol": 40}, {"pad": "1B", "hits": "..x...x...x...x.", "vol": 55}]},
+            "clap": {"len": 16, "lanes": [{"pad": "1X", "hits": "....x.......x...", "vol": 70}]},
+            "acid": {"lanes": [{"pad": "2X", "notes": ACIDLINE, "vol": 65}]},
+            "accent": {"len": 32, "lanes": [{"pad": "2B", "hits": "......x.........x.....x.........", "vol": 50}]},
+            "rain": once("2A", 60, 64), "rise": once("4B", 85), "hit": once("4A", 90)},
+  "sections": [sec("CLOUDS", 16, ["kick", "hats", "rain"], ["FILTER", 40, 30]),
+               sec("DRIZZLE", 16, ["kick", "hats", "acid"], ["AUTO WAH", 40, 60]),
+               sec("STORM", 32, ["hit", "kick", "hats", "clap", "acid", "accent"], ["RESONATOR", 45, 45]),
+               sec("EYE", 8, ["acid", "rain", "rise"], ["TAPE ECHO", 50, 55]),
+               sec("STORM 2", 32, ["hit", "kick", "hats", "clap", "acid", "accent"], ["DISTORTION", 35, 50]),
+               sec("PUDDLES", 16, ["kick", "acid", "rain"], ["AUTO WAH", 60, 60])]})
+
+SONGS.append({"folder": "03 FAST TECHNO", "file": "03 METRO", "name": "METRO", "bpm": 145,
+  "pads": {"1Y": K_CRUSH, "1X": STUTTER, "1A": H_CRUSH, "1B": RATCHET, "3A": METAL, "2X": SUB, "4A": IMPACT, "6A": PLAY2},
+  "parts": {"kick": {"len": 16, "lanes": [FOUR]},
+            "rails": {"len": 16, "lanes": [{"pad": "1A", "hits": "xoxoxoxoxoxoxoxo", "vol": 50}, {"pad": "1B", "hits": "......x.......x.", "vol": 55}]},
+            "doors": {"len": 32, "lanes": [{"pad": "1X", "hits": "....x.......x.......x.......x.xx", "vol": 65}]},
+            "metal": {"len": 24, "lanes": [{"pad": "3A", "hits": "x..x.....x..x......x..x.", "vol": 50}]},
+            "sub": {"lanes": [{"pad": "2X", "notes": "A1 . . . . . . . . . . . . . . .  A1 . . . . . . . . . . . F1 . G1 .", "vol": 70}]},
+            "crowd": once("6A", 55, 192), "hit": once("4A", 90)},
+  "sections": [sec("STATION", 8, ["crowd", "rails"], ["RING MOD", 25, 40]),
+               sec("DEPART", 24, ["kick", "rails", "sub"], ["CRUSHER", 55, 50]),
+               sec("LINE 1", 32, ["hit", "kick", "rails", "doors", "metal", "sub"], ["DISTORTION", 40, 50]),
+               sec("TRANSFER", 8, ["crowd", "metal"], ["TAPE ECHO", 50, 55]),
+               sec("LINE 2", 32, ["hit", "kick", "rails", "doors", "metal", "sub"], ["CRUSHER", 35, 55]),
+               sec("LAST STOP", 8, ["kick", "crowd"], ["HP FILTER", 60, 35])]})
+
+SONGS.append({"folder": "03 FAST TECHNO", "file": "04 NIGHT SHIFT", "name": "NIGHT SHIFT", "bpm": 152,
+  "pads": {"1Y": K_DIRTY, "1X": C_SNAP, "1A": H_CLOSED, "1B": H_OPEN, "5B": REESE, "5A": RIM, "4A": CRUSHVOX, "3X": STAB, "4B": RISER},
+  "parts": {"kick": {"len": 16, "lanes": [FOUR]},
+            "hats": {"len": 16, "lanes": [{"pad": "1A", "hits": "x.x.x.x.x.x.x.x.", "vol": 40}, {"pad": "1B", "hits": "..x...x...x...x.", "vol": 55}]},
+            "clap": {"len": 16, "lanes": [{"pad": "1X", "hits": "....x.......x...", "vol": 65}]},
+            "reese": {"len": 32, "lanes": [{"pad": "5B", "hits": "x.......x.......x.......x...x...", "vol": 55}]},
+            "drift": {"len": 24, "lanes": [{"pad": "5A", "hits": "x..x..x...x..x..x..x....", "vol": 50}]},
+            "vox": {"len": 64, "lanes": [{"pad": "4A", "hits": "................x...............................x.......x.......", "vol": 50}]},
+            "stab": {"len": 20, "lanes": [{"pad": "3X", "hits": "x.......x...........", "vol": 45}]},
+            "rise": once("4B", 80)},
+  "sections": [sec("CLOCK IN", 16, ["kick", "hats", "drift"], ["FLANGER", 30, 40]),
+               sec("SHIFT", 32, ["kick", "hats", "clap", "reese", "drift"], ["DISTORTION", 30, 45]),
+               sec("BREAK", 8, ["vox", "stab", "rise"], ["TAPE ECHO", 55, 60]),
+               sec("OVERTIME", 40, ["kick", "hats", "clap", "reese", "drift", "vox", "stab"], ["FLANGER", 40, 45]),
+               sec("CLOCK OUT", 24, ["kick", "drift", "vox"], ["TAPE ECHO", 45, 50])]})
+
+SONGS.append({"folder": "03 FAST TECHNO", "file": "05 HARD GROOVE", "name": "HARD GROOVE", "bpm": 160,
+  "pads": {"1Y": K_PUNCH, "1X": C_SNAP, "1A": H_CLOSED, "1B": H_OPEN, "5Y": CONGA, "5X": TOM, "2X": ACID, "4A": IMPACT, "4B": RISER},
+  "parts": {"kick": {"len": 16, "lanes": [FOUR]},
+            "hats": {"len": 16, "lanes": [{"pad": "1A", "hits": "xxxxxxxxxxxxxxxx", "vol": 35}, {"pad": "1B", "hits": "..x...x...x...x.", "vol": 55}]},
+            "clap": {"len": 16, "lanes": [{"pad": "1X", "hits": "....x.......x...", "vol": 70}]},
+            "groove": {"len": 16, "lanes": [{"pad": "5Y", "hits": "x..x..x...x..x..", "vol": 55}, {"pad": "5X", "hits": "......x.......x.", "vol": 50}]},
+            "groove2": {"len": 12, "lanes": [{"pad": "5Y", "hits": "x.x..x.x..x.", "vol": 50}]},
+            "bass": {"lanes": [{"pad": "2X", "notes": ". . A1 . . . A1 . . . A1 . . . A2 .", "vol": 60}]},
+            "rise": once("4B", 85), "hit": once("4A", 95)},
+  "sections": [sec("WARM", 16, ["kick", "hats", "groove"], ["COMPRESSOR", 60, 50]),
+               sec("GROOVE", 32, ["hit", "kick", "hats", "clap", "groove", "bass"], ["OVERDRIVE", 40, 50]),
+               sec("PERC", 8, ["groove", "groove2", "rise"], ["SLICER", 40, 60]),
+               sec("GROOVE 2", 40, ["hit", "kick", "hats", "clap", "groove", "groove2", "bass"], ["OVERDRIVE", 50, 55]),
+               sec("OUT", 32, ["kick", "hats", "groove"], ["HP FILTER", 45, 35])]})
+
 def main():
-    os.makedirs(OUT, exist_ok=True)
-    for f in os.listdir(OUT):
-        if f.endswith(".json"):
-            os.remove(os.path.join(OUT, f))
+    import shutil
+    if os.path.isdir(OUT):
+        shutil.rmtree(OUT)
     for s in SONGS:
         s = dict(s)
         fname = s.pop("file")
-        with open(os.path.join(OUT, fname + ".json"), "w") as f:
+        folder = os.path.join(OUT, s.pop("folder"))
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, fname + ".json"), "w") as f:
             json.dump(s, f, indent=1, ensure_ascii=False)
         print("wrote", fname)
 

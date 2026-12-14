@@ -976,7 +976,8 @@ class Songs(unittest.TestCase):
         finally:
             sb.SONG_DIRS = old
         app.page = sb.SONG_PAGE
-        app.move(1, 0)                                       # right: load and play
+        app.move(1, 0)                                       # right: open the folder
+        app.move(1, 0)                                       # right again: load and play
         self.assertTrue(app.song_play)
         self.assertEqual(app.names[11], "KEYS BELL A4")
         self.assertIsNotNone(app.root_of(11))
@@ -1014,6 +1015,7 @@ class Songs(unittest.TestCase):
             with open(os.path.join(link, "handoff.json")) as f:
                 hand = json.load(f)
             self.assertEqual((hand["to"], os.path.basename(hand["song"])), ("vhs", "02 LEVEL 1.json"))
+            self.assertIn("01 EP", hand["song"])
             app.close()
             with open(os.path.join(link, "handoff.json"), "w") as f:   # VHS gives it back at step 96
                 json.dump({"to": "synthbox", "from": "vhs", "song": hand["song"], "pos": 96}, f)
@@ -1027,15 +1029,56 @@ class Songs(unittest.TestCase):
         finally:
             sb.LINK_DIR, sb.VHS_APPS, sb.SONG_DIRS = old
 
+    def test_song_folders_and_the_mix_page(self):
+        h.fresh_card()
+        old = sb.SONG_DIRS
+        sb.SONG_DIRS = [os.path.join(h.ROOT, "card", "synthbox", "songs")]
+        try:
+            app = sb.App(h.sdl(), False)
+        finally:
+            sb.SONG_DIRS = old
+        self.assertEqual(app.song_folders, ["01 EP", "02 AMBIENT", "03 FAST TECHNO"])
+        app.page = sb.SONG_PAGE
+        app.move(0, 1)                                       # folders: down to AMBIENT
+        app.move(1, 0)                                       # open it
+        self.assertEqual(app.song_view, "songs")
+        self.assertIn("02 AMBIENT", app.songs[app.song_i])
+        app.move(-1, 0)                                      # back to folders
+        self.assertEqual(app.song_view, "folders")
+        app.page = sb.MIX_PAGE
+        app.mix_pad(0)                                       # Y: deck A plays
+        app.mix_row = 4
+        for _ in range(14):
+            app.mix_move(1, 0)                               # deck B track: into the techno folder
+        self.assertIn("03 FAST TECHNO", app.songs[app.decks[1]["song_i"]])
+        app.mix_pad(2)                                       # A: deck B plays
+        app.mix_pad(1)                                       # X: B takes A's tempo
+        self.assertEqual(app.decks[1]["bpm"], app.decks[0]["bpm"])
+        app.on_button(app.cfg["r2"])                         # crossfade towards B
+        self.assertEqual(app.xfade, 60)
+        t0 = time.time()
+        while time.time() - t0 < 1.5:
+            app.pump_audio()
+            app.deck_poll()
+            time.sleep(0.01)
+        self.assertGreater(app.engine.sb_deck_pos(0), 0)
+        self.assertGreater(app.engine.sb_deck_pos(1), 0)
+        app.draw()
+        app.mix_pad(0)
+        self.assertFalse(app.decks[0]["play"])
+        app.close()
+
     def test_shipped_songs_parse_and_their_sounds_exist(self):
         import synthbox_song as ss
         root = os.path.join(h.ROOT, "card", "synthbox")
-        files = sorted(glob.glob(os.path.join(root, "songs", "*.json")))
-        self.assertEqual(len(files), 8)
+        files = sorted(glob.glob(os.path.join(root, "songs", "*", "*.json")))
+        self.assertEqual(len(files), 18)
         fx_names = {n for n, _, _ in sb.FX_LIST}
         for path in files:
             song = ss.load_song(path)
             self.assertGreater(song.seconds(), 80, path)
+            if "AMBIENT" in path or "TECHNO" in path:
+                self.assertGreaterEqual(song.seconds(), 180, path)          # the long ones: 3 minutes and more
             for rel in song.pads.values():
                 full = os.path.join(root, "samples", rel[6:]) if rel.startswith("START/") else os.path.join(root, "library", rel)
                 self.assertTrue(os.path.exists(full), rel)

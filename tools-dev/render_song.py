@@ -27,7 +27,7 @@ RATE = sb.RATE
 
 def engine():
     lib = ctypes.CDLL(os.path.join(APP, "libsynthbox_x86_64.so"))
-    assert lib.sb_version() == 9, "engine version"
+    assert lib.sb_version() == 10, "engine version"
     i16p = ctypes.POINTER(ctypes.c_int16)
     lib.sb_load.argtypes = [ctypes.c_int, i16p, ctypes.c_int]
     lib.sb_song_add.argtypes = [ctypes.c_uint, ctypes.c_int, ctypes.c_uint, ctypes.c_int]
@@ -124,20 +124,24 @@ def write_wav(path, data):
 
 
 def main():
-    songs = sorted(glob.glob(os.path.join(CARD, "songs", "*.json")))
+    songs = sorted(glob.glob(os.path.join(CARD, "songs", "**", "*.json"), recursive=True))
     out_dir = os.path.join(ROOT, "renders")
     os.makedirs(out_dir, exist_ok=True)
     for path in songs:
         rig = Rig()
         song = synthbox_song.load_song(path)
         roots = rig.load_song(song)
+        if "--only" in sys.argv and sys.argv[sys.argv.index("--only") + 1] not in path:
+            continue
         if "--roots" in sys.argv:
             for slot, r in sorted(roots.items()):
                 print("  %-24s %-28s root %s" % (os.path.basename(path), rig.names[slot], "none" if r is None else "%.2f (%s)" % (r, sb.App.note_name(r))))
             continue
         data = rig.render(song)
         peak = max(abs(min(data)), max(data)) if data else 0
-        name = os.path.splitext(os.path.basename(path))[0]
+        rel = os.path.relpath(path, os.path.join(CARD, "songs"))
+        name = os.path.splitext(rel)[0]
+        os.makedirs(os.path.dirname(os.path.join(out_dir, name + ".wav")), exist_ok=True)
         write_wav(os.path.join(out_dir, name + ".wav"), data)
         print("%-18s %5.1f s  peak %5.1f%%  events %d" % (name, len(data) / RATE, 100.0 * peak / 32768, len(song.events)))
 

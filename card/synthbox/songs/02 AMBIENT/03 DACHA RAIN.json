@@ -1,0 +1,187 @@
+{
+ "name": "DACHA RAIN",
+ "bpm": 82,
+ "pads": {
+  "2B": "START/22_vinyl_crackle.wav",
+  "4A": "START/17_warm_pad.wav",
+  "3A": "START/18_fm_bell.wav",
+  "4Y": "09 KEYS/046 KEYS BELL A4.wav",
+  "6B": "11 CHILDHOOD/008 CAT PURR 1.wav",
+  "6X": "11 CHILDHOOD/009 CAT PURR 2.wav",
+  "1Y": "01 KICKS/015 KICK DEEP.wav",
+  "1B": "05 PERC/005 PERC SHAKER.wav",
+  "4X": "09 KEYS/010 KEYS PAD A MAJ7.wav",
+  "4B": "09 KEYS/005 KEYS PAD E MIN7.wav"
+ },
+ "parts": {
+  "rain": {
+   "len": 48,
+   "lanes": [
+    {
+     "pad": "2B",
+     "hits": "x",
+     "vol": 70
+    }
+   ]
+  },
+  "warm": {
+   "len": 48,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x",
+     "vol": 60
+    }
+   ]
+  },
+  "chords": {
+   "len": 128,
+   "lanes": [
+    {
+     "pad": "4X",
+     "hits": "x...",
+     "step": 32,
+     "vol": 45
+    },
+    {
+     "pad": "4B",
+     "hits": "..x.",
+     "step": 32,
+     "vol": 50
+    }
+   ]
+  },
+  "drops": {
+   "lanes": [
+    {
+     "pad": "4Y",
+     "notes": ". . . . E5 . . . . . . . . . . .  . . A4 . . . . . . . C5 . . . . .  . . . . . . G4 . . . . . . . . .  . E5 . . . . . . . . . . D5 . . .",
+     "vol": 40
+    }
+   ]
+  },
+  "fm": {
+   "len": 96,
+   "lanes": [
+    {
+     "pad": "3A",
+     "hits": "x",
+     "vol": 45
+    }
+   ]
+  },
+  "soft": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x...............x.........x.....",
+     "vol": 60
+    },
+    {
+     "pad": "1B",
+     "hits": "..x...x...x...x...x...x...x...x.",
+     "vol": 30
+    }
+   ]
+  },
+  "cat": {
+   "len": 160,
+   "lanes": [
+    {
+     "pad": "6B",
+     "hits": "x",
+     "vol": 60
+    }
+   ]
+  },
+  "cat2": {
+   "len": 160,
+   "lanes": [
+    {
+     "pad": "6X",
+     "hits": "x",
+     "vol": 60
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "RAIN",
+   "bars": 12,
+   "play": [
+    "rain",
+    "warm",
+    "drops"
+   ],
+   "fx": [
+    "REVERB",
+    60,
+    45
+   ]
+  },
+  {
+   "name": "PORCH",
+   "bars": 20,
+   "play": [
+    "rain",
+    "chords",
+    "drops",
+    "fm"
+   ],
+   "fx": [
+    "PHASER",
+    30,
+    40
+   ]
+  },
+  {
+   "name": "TEA",
+   "bars": 24,
+   "play": [
+    "rain",
+    "chords",
+    "drops",
+    "soft",
+    "cat"
+   ],
+   "fx": [
+    "CHORUS",
+    45,
+    45
+   ]
+  },
+  {
+   "name": "NIGHT",
+   "bars": 24,
+   "play": [
+    "rain",
+    "warm",
+    "drops",
+    "fm",
+    "soft",
+    "cat2"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    45,
+    50
+   ]
+  },
+  {
+   "name": "SLEEP",
+   "bars": 12,
+   "play": [
+    "rain",
+    "warm",
+    "cat"
+   ],
+   "fx": [
+    "REVERB",
+    75,
+    55
+   ]
+  }
+ ]
+}

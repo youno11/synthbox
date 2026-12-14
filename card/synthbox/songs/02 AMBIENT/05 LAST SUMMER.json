@@ -1,0 +1,216 @@
+{
+ "name": "LAST SUMMER",
+ "bpm": 90,
+ "pads": {
+  "3B": "09 KEYS/013 KEYS MUSICBOX C5.wav",
+  "4B": "09 KEYS/034 KEYS ORGAN A4.wav",
+  "2X": "07 BASS/004 BASS SUB C2.wav",
+  "1Y": "01 KICKS/015 KICK DEEP.wav",
+  "1X": "02 SNARES/001 SNARE LOFI.wav",
+  "1B": "04 HATS/002 HAT TICK.wav",
+  "4A": "START/17_warm_pad.wav",
+  "4Y": "09 KEYS/046 KEYS BELL A4.wav",
+  "6A": "11 CHILDHOOD/006 PLAYGROUND 1.wav",
+  "6B": "11 CHILDHOOD/008 CAT PURR 1.wav",
+  "2B": "START/22_vinyl_crackle.wav"
+ },
+ "parts": {
+  "ostinato": {
+   "lanes": [
+    {
+     "pad": "3B",
+     "notes": "A4 C5 E5 C5 A4 C5 E5 C5  F4 A4 C5 A4 F4 A4 C5 A4  C5 E5 G5 E5 C5 E5 G5 E5  G4 B4 D5 B4 G4 B4 D5 B4",
+     "step": 2,
+     "vol": 45
+    }
+   ]
+  },
+  "organ": {
+   "lanes": [
+    {
+     "pad": "4B",
+     "notes": "A3 . . . . . . .  F3 . . . . . . .  C4 . . . . . . .  G3 . . . . . . .",
+     "step": 8,
+     "vol": 40
+    },
+    {
+     "pad": "4B",
+     "notes": "E4 . . . . . . .  C4 . . . . . . .  G4 . . . . . . .  D4 . . . . . . .",
+     "step": 8,
+     "vol": 35
+    }
+   ]
+  },
+  "bass": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": "A1 . . . . . . . . . . . A1 . . .  F1 . . . . . . . . . . . F1 . . .  C2 . . . . . . . . . . . C2 . . .  G1 . . . . . . . . . . . G1 . . .",
+     "step": 2,
+     "vol": 80
+    }
+   ]
+  },
+  "break": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x.....x...x.....x.........x.....",
+     "vol": 80
+    },
+    {
+     "pad": "1X",
+     "hits": "....x..o....x.......x..o....x..o",
+     "vol": 55
+    },
+    {
+     "pad": "1B",
+     "hits": "x.x.x.x.x.x.x.x.x.x.x.x.x.xxx.x.",
+     "vol": 35
+    }
+   ]
+  },
+  "bells": {
+   "lanes": [
+    {
+     "pad": "4Y",
+     "notes": "E5 . . . D5 . . . C5 . . . . . . .  A4 . . . C5 . . . G4 . . . . . . .",
+     "step": 4,
+     "vol": 35
+    }
+   ]
+  },
+  "warm": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x",
+     "vol": 55
+    }
+   ]
+  },
+  "dust": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "2B",
+     "hits": "x",
+     "vol": 40
+    }
+   ]
+  },
+  "yard": {
+   "len": 160,
+   "lanes": [
+    {
+     "pad": "6A",
+     "hits": "x",
+     "vol": 50
+    }
+   ]
+  },
+  "cat": {
+   "len": 160,
+   "lanes": [
+    {
+     "pad": "6B",
+     "hits": "x",
+     "vol": 65
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "JUNE",
+   "bars": 8,
+   "play": [
+    "ostinato",
+    "warm",
+    "dust"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    40,
+    45
+   ]
+  },
+  {
+   "name": "JULY",
+   "bars": 16,
+   "play": [
+    "ostinato",
+    "organ",
+    "dust"
+   ],
+   "fx": [
+    "CHORUS",
+    45,
+    45
+   ]
+  },
+  {
+   "name": "RIVER",
+   "bars": 24,
+   "play": [
+    "ostinato",
+    "organ",
+    "bass",
+    "break"
+   ],
+   "fx": [
+    "VINYL",
+    35,
+    45
+   ]
+  },
+  {
+   "name": "BIKES",
+   "bars": 24,
+   "play": [
+    "ostinato",
+    "organ",
+    "bass",
+    "break",
+    "bells",
+    "yard"
+   ],
+   "fx": [
+    "CHORUS",
+    50,
+    50
+   ]
+  },
+  {
+   "name": "AUGUST",
+   "bars": 24,
+   "play": [
+    "organ",
+    "bass",
+    "bells",
+    "yard"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    50,
+    55
+   ]
+  },
+  {
+   "name": "SEPTEMBER",
+   "bars": 16,
+   "play": [
+    "ostinato",
+    "warm",
+    "cat"
+   ],
+   "fx": [
+    "REVERB",
+    70,
+    55
+   ]
+  }
+ ]
+}

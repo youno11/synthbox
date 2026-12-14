@@ -1,0 +1,195 @@
+{
+ "name": "RUSH HOUR",
+ "bpm": 148,
+ "pads": {
+  "1Y": "01 KICKS/003 KICK DIRTY.wav",
+  "1X": "03 CLAPS/003 CLAP SNAP.wav",
+  "1A": "04 HATS/001 HAT CLOSED.wav",
+  "1B": "04 HATS/003 HAT OPEN.wav",
+  "2X": "07 BASS/004 BASS SUB C2.wav",
+  "3A": "START/12_metal_fm.wav",
+  "3X": "08 SYNTH/010 SYN STAB A SUS2.wav",
+  "4B": "10 FX/001 FX RISER.wav",
+  "4A": "10 FX/003 FX IMPACT.wav"
+ },
+ "parts": {
+  "kick": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x...x...x...x..."
+    }
+   ]
+  },
+  "rumble": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": ". . A1 . . . A1 . . . A1 . . . A1 .",
+     "vol": 45
+    }
+   ]
+  },
+  "hats": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1A",
+     "hits": "xoxoxoxoxoxoxoxo",
+     "vol": 45
+    },
+    {
+     "pad": "1B",
+     "hits": "..x...x...x...x.",
+     "vol": 60
+    }
+   ]
+  },
+  "clap": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1X",
+     "hits": "....x.......x...",
+     "vol": 75
+    }
+   ]
+  },
+  "metal": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "3A",
+     "hits": "...x..x....x..x.",
+     "vol": 45
+    }
+   ]
+  },
+  "stab": {
+   "len": 12,
+   "lanes": [
+    {
+     "pad": "3X",
+     "hits": "x.....x..x..",
+     "vol": 55
+    }
+   ]
+  },
+  "rise": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4B",
+     "hits": "x",
+     "vol": 85
+    }
+   ]
+  },
+  "hit": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x",
+     "vol": 90
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "ENGINE",
+   "bars": 16,
+   "play": [
+    "kick",
+    "rumble",
+    "hats"
+   ],
+   "fx": [
+    "HP FILTER",
+    35,
+    30
+   ]
+  },
+  {
+   "name": "PLATFORM",
+   "bars": 16,
+   "play": [
+    "kick",
+    "rumble",
+    "hats",
+    "clap",
+    "metal"
+   ],
+   "fx": [
+    "DISTORTION",
+    30,
+    45
+   ]
+  },
+  {
+   "name": "EXPRESS",
+   "bars": 32,
+   "play": [
+    "hit",
+    "kick",
+    "rumble",
+    "hats",
+    "clap",
+    "metal",
+    "stab"
+   ],
+   "fx": [
+    "DISTORTION",
+    40,
+    50
+   ]
+  },
+  {
+   "name": "TUNNEL",
+   "bars": 8,
+   "play": [
+    "stab",
+    "rise",
+    "hats"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    50,
+    55
+   ]
+  },
+  {
+   "name": "EXPRESS 2",
+   "bars": 32,
+   "play": [
+    "hit",
+    "kick",
+    "rumble",
+    "hats",
+    "clap",
+    "metal",
+    "stab"
+   ],
+   "fx": [
+    "SLICER",
+    30,
+    60
+   ]
+  },
+  {
+   "name": "ARRIVAL",
+   "bars": 12,
+   "play": [
+    "kick",
+    "hats"
+   ],
+   "fx": [
+    "HP FILTER",
+    60,
+    35
+   ]
+  }
+ ]
+}

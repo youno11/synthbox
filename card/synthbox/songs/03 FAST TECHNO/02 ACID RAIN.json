@@ -1,0 +1,192 @@
+{
+ "name": "ACID RAIN",
+ "bpm": 150,
+ "pads": {
+  "1Y": "01 KICKS/006 KICK PUNCH.wav",
+  "1X": "03 CLAPS/003 CLAP SNAP.wav",
+  "1A": "04 HATS/001 HAT CLOSED.wav",
+  "1B": "04 HATS/003 HAT OPEN.wav",
+  "2X": "07 BASS/001 BASS ACID A1.wav",
+  "2B": "START/14_acid_accent.wav",
+  "4B": "10 FX/001 FX RISER.wav",
+  "4A": "10 FX/003 FX IMPACT.wav",
+  "2A": "START/22_vinyl_crackle.wav"
+ },
+ "parts": {
+  "kick": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x...x...x...x..."
+    }
+   ]
+  },
+  "hats": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1A",
+     "hits": "x.xxx.xxx.xxx.xx",
+     "vol": 40
+    },
+    {
+     "pad": "1B",
+     "hits": "..x...x...x...x.",
+     "vol": 55
+    }
+   ]
+  },
+  "clap": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1X",
+     "hits": "....x.......x...",
+     "vol": 70
+    }
+   ]
+  },
+  "acid": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": "A1 A1 A2 A1 C2 A1 A2 E2  A1 A1 G2 A1 C2 D2 A2 A1",
+     "vol": 65
+    }
+   ]
+  },
+  "accent": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "2B",
+     "hits": "......x.........x.....x.........",
+     "vol": 50
+    }
+   ]
+  },
+  "rain": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "2A",
+     "hits": "x",
+     "vol": 60
+    }
+   ]
+  },
+  "rise": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4B",
+     "hits": "x",
+     "vol": 85
+    }
+   ]
+  },
+  "hit": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x",
+     "vol": 90
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "CLOUDS",
+   "bars": 16,
+   "play": [
+    "kick",
+    "hats",
+    "rain"
+   ],
+   "fx": [
+    "FILTER",
+    40,
+    30
+   ]
+  },
+  {
+   "name": "DRIZZLE",
+   "bars": 16,
+   "play": [
+    "kick",
+    "hats",
+    "acid"
+   ],
+   "fx": [
+    "AUTO WAH",
+    40,
+    60
+   ]
+  },
+  {
+   "name": "STORM",
+   "bars": 32,
+   "play": [
+    "hit",
+    "kick",
+    "hats",
+    "clap",
+    "acid",
+    "accent"
+   ],
+   "fx": [
+    "RESONATOR",
+    45,
+    45
+   ]
+  },
+  {
+   "name": "EYE",
+   "bars": 8,
+   "play": [
+    "acid",
+    "rain",
+    "rise"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    50,
+    55
+   ]
+  },
+  {
+   "name": "STORM 2",
+   "bars": 32,
+   "play": [
+    "hit",
+    "kick",
+    "hats",
+    "clap",
+    "acid",
+    "accent"
+   ],
+   "fx": [
+    "DISTORTION",
+    35,
+    50
+   ]
+  },
+  {
+   "name": "PUDDLES",
+   "bars": 16,
+   "play": [
+    "kick",
+    "acid",
+    "rain"
+   ],
+   "fx": [
+    "AUTO WAH",
+    60,
+    60
+   ]
+  }
+ ]
+}

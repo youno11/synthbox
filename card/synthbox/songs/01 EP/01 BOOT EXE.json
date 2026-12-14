@@ -1,0 +1,155 @@
+{
+ "name": "BOOT.EXE",
+ "bpm": 90,
+ "pads": {
+  "3A": "10 FX/005 FX GLITCH.wav",
+  "4B": "10 FX/001 FX RISER.wav",
+  "3B": "09 KEYS/013 KEYS MUSICBOX C5.wav",
+  "4X": "09 KEYS/005 KEYS PAD E MIN7.wav",
+  "4Y": "09 KEYS/015 KEYS PAD D MIN9.wav",
+  "6A": "11 CHILDHOOD/006 PLAYGROUND 1.wav",
+  "2B": "START/22_vinyl_crackle.wav"
+ },
+ "parts": {
+  "power": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "3A",
+     "hits": "x"
+    },
+    {
+     "pad": "4B",
+     "hits": "....x",
+     "step": 4,
+     "vol": 80
+    }
+   ]
+  },
+  "yard": {
+   "len": 160,
+   "lanes": [
+    {
+     "pad": "6A",
+     "hits": "x",
+     "vol": 70
+    }
+   ]
+  },
+  "dust": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "2B",
+     "hits": "x",
+     "vol": 60
+    }
+   ]
+  },
+  "pad2": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "4X",
+     "hits": "x...",
+     "step": 16,
+     "vol": 50
+    },
+    {
+     "pad": "4Y",
+     "hits": "..x.",
+     "step": 16,
+     "vol": 50
+    }
+   ]
+  },
+  "box": {
+   "lanes": [
+    {
+     "pad": "3B",
+     "notes": "A4 C5 E5 A4 G4 E4 D4 C4",
+     "step": 4,
+     "vol": 85
+    }
+   ]
+  },
+  "box_slow": {
+   "lanes": [
+    {
+     "pad": "3B",
+     "notes": "A4 . E5 . G4 . C4 .",
+     "step": 4,
+     "vol": 70
+    }
+   ]
+  },
+  "last_a": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "3B",
+     "notes": "A4",
+     "vol": 75
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "WAKE",
+   "bars": 4,
+   "play": [
+    "power",
+    "yard",
+    "dust"
+   ],
+   "fx": [
+    "LO-FI",
+    45,
+    40
+   ]
+  },
+  {
+   "name": "BOX",
+   "bars": 16,
+   "play": [
+    "box",
+    "pad2",
+    "yard",
+    "dust"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    45,
+    40
+   ]
+  },
+  {
+   "name": "FADE",
+   "bars": 8,
+   "play": [
+    "box_slow",
+    "pad2",
+    "yard"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    60,
+    50
+   ]
+  },
+  {
+   "name": "END",
+   "bars": 4,
+   "play": [
+    "yard",
+    "last_a"
+   ],
+   "fx": [
+    "REVERB",
+    70,
+    50
+   ]
+  }
+ ]
+}

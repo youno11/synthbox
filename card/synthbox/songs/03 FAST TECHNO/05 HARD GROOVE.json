@@ -1,0 +1,184 @@
+{
+ "name": "HARD GROOVE",
+ "bpm": 160,
+ "pads": {
+  "1Y": "01 KICKS/006 KICK PUNCH.wav",
+  "1X": "03 CLAPS/003 CLAP SNAP.wav",
+  "1A": "04 HATS/001 HAT CLOSED.wav",
+  "1B": "04 HATS/003 HAT OPEN.wav",
+  "5Y": "05 PERC/006 PERC CONGA.wav",
+  "5X": "05 PERC/003 PERC TOM.wav",
+  "2X": "07 BASS/001 BASS ACID A1.wav",
+  "4A": "10 FX/003 FX IMPACT.wav",
+  "4B": "10 FX/001 FX RISER.wav"
+ },
+ "parts": {
+  "kick": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x...x...x...x..."
+    }
+   ]
+  },
+  "hats": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1A",
+     "hits": "xxxxxxxxxxxxxxxx",
+     "vol": 35
+    },
+    {
+     "pad": "1B",
+     "hits": "..x...x...x...x.",
+     "vol": 55
+    }
+   ]
+  },
+  "clap": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1X",
+     "hits": "....x.......x...",
+     "vol": 70
+    }
+   ]
+  },
+  "groove": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "5Y",
+     "hits": "x..x..x...x..x..",
+     "vol": 55
+    },
+    {
+     "pad": "5X",
+     "hits": "......x.......x.",
+     "vol": 50
+    }
+   ]
+  },
+  "groove2": {
+   "len": 12,
+   "lanes": [
+    {
+     "pad": "5Y",
+     "hits": "x.x..x.x..x.",
+     "vol": 50
+    }
+   ]
+  },
+  "bass": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": ". . A1 . . . A1 . . . A1 . . . A2 .",
+     "vol": 60
+    }
+   ]
+  },
+  "rise": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4B",
+     "hits": "x",
+     "vol": 85
+    }
+   ]
+  },
+  "hit": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x",
+     "vol": 95
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "WARM",
+   "bars": 16,
+   "play": [
+    "kick",
+    "hats",
+    "groove"
+   ],
+   "fx": [
+    "COMPRESSOR",
+    60,
+    50
+   ]
+  },
+  {
+   "name": "GROOVE",
+   "bars": 32,
+   "play": [
+    "hit",
+    "kick",
+    "hats",
+    "clap",
+    "groove",
+    "bass"
+   ],
+   "fx": [
+    "OVERDRIVE",
+    40,
+    50
+   ]
+  },
+  {
+   "name": "PERC",
+   "bars": 8,
+   "play": [
+    "groove",
+    "groove2",
+    "rise"
+   ],
+   "fx": [
+    "SLICER",
+    40,
+    60
+   ]
+  },
+  {
+   "name": "GROOVE 2",
+   "bars": 40,
+   "play": [
+    "hit",
+    "kick",
+    "hats",
+    "clap",
+    "groove",
+    "groove2",
+    "bass"
+   ],
+   "fx": [
+    "OVERDRIVE",
+    50,
+    55
+   ]
+  },
+  {
+   "name": "OUT",
+   "bars": 32,
+   "play": [
+    "kick",
+    "hats",
+    "groove"
+   ],
+   "fx": [
+    "HP FILTER",
+    45,
+    35
+   ]
+  }
+ ]
+}

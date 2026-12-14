@@ -1,0 +1,179 @@
+{
+ "name": "NIGHT SHIFT",
+ "bpm": 152,
+ "pads": {
+  "1Y": "01 KICKS/003 KICK DIRTY.wav",
+  "1X": "03 CLAPS/003 CLAP SNAP.wav",
+  "1A": "04 HATS/001 HAT CLOSED.wav",
+  "1B": "04 HATS/003 HAT OPEN.wav",
+  "5B": "07 BASS/006 BASS REESE D2.wav",
+  "5A": "05 PERC/002 PERC RIM.wav",
+  "4A": "START/24_crushed_vox.wav",
+  "3X": "08 SYNTH/010 SYN STAB A SUS2.wav",
+  "4B": "10 FX/001 FX RISER.wav"
+ },
+ "parts": {
+  "kick": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x...x...x...x..."
+    }
+   ]
+  },
+  "hats": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1A",
+     "hits": "x.x.x.x.x.x.x.x.",
+     "vol": 40
+    },
+    {
+     "pad": "1B",
+     "hits": "..x...x...x...x.",
+     "vol": 55
+    }
+   ]
+  },
+  "clap": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1X",
+     "hits": "....x.......x...",
+     "vol": 65
+    }
+   ]
+  },
+  "reese": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "5B",
+     "hits": "x.......x.......x.......x...x...",
+     "vol": 55
+    }
+   ]
+  },
+  "drift": {
+   "len": 24,
+   "lanes": [
+    {
+     "pad": "5A",
+     "hits": "x..x..x...x..x..x..x....",
+     "vol": 50
+    }
+   ]
+  },
+  "vox": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "................x...............................x.......x.......",
+     "vol": 50
+    }
+   ]
+  },
+  "stab": {
+   "len": 20,
+   "lanes": [
+    {
+     "pad": "3X",
+     "hits": "x.......x...........",
+     "vol": 45
+    }
+   ]
+  },
+  "rise": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4B",
+     "hits": "x",
+     "vol": 80
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "CLOCK IN",
+   "bars": 16,
+   "play": [
+    "kick",
+    "hats",
+    "drift"
+   ],
+   "fx": [
+    "FLANGER",
+    30,
+    40
+   ]
+  },
+  {
+   "name": "SHIFT",
+   "bars": 32,
+   "play": [
+    "kick",
+    "hats",
+    "clap",
+    "reese",
+    "drift"
+   ],
+   "fx": [
+    "DISTORTION",
+    30,
+    45
+   ]
+  },
+  {
+   "name": "BREAK",
+   "bars": 8,
+   "play": [
+    "vox",
+    "stab",
+    "rise"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    55,
+    60
+   ]
+  },
+  {
+   "name": "OVERTIME",
+   "bars": 40,
+   "play": [
+    "kick",
+    "hats",
+    "clap",
+    "reese",
+    "drift",
+    "vox",
+    "stab"
+   ],
+   "fx": [
+    "FLANGER",
+    40,
+    45
+   ]
+  },
+  {
+   "name": "CLOCK OUT",
+   "bars": 24,
+   "play": [
+    "kick",
+    "drift",
+    "vox"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    45,
+    50
+   ]
+  }
+ ]
+}
