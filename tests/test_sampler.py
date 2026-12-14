@@ -46,6 +46,29 @@ class EngineCore(unittest.TestCase):
             raise unittest.SkipTest("C engine not built for this machine")
         cls.lib = lib
 
+    def test_clean_stage_limits_softly_and_keeps_the_sound(self):
+        ct = self.ct
+        n = 22050
+        loud = (ct.c_int16 * n)(*[int(32000 * self.math.sin(2 * self.math.pi * 110 * k / sb.RATE)) for k in range(n)])
+        for s_ in range(4):
+            self.lib.sb_load(s_, loud, n)
+        self.lib.sb_clean(1)
+        try:
+            self.lib.sb_stop_all()
+            for s_ in range(4):
+                self.lib.sb_trigger(s_)                      # four full-scale voices: far over the top
+            buf = (ct.c_uint8 * (2 * 8192))()
+            self.lib.sb_callback(None, buf, len(buf))
+            out = ct.cast(buf, ct.POINTER(ct.c_int16))
+            vals = [out[k] for k in range(2000, 8192)]
+            self.assertLess(max(abs(v) for v in vals), 32767, "hard clipping")
+            self.assertGreater(max(abs(v) for v in vals), 20000, "too quiet")
+            flat = sum(1 for k in range(1, len(vals)) if abs(vals[k]) > 32000 and vals[k] == vals[k - 1])
+            self.assertLess(flat, 10, "flat-topped waveform")
+        finally:
+            self.lib.sb_stop_all()
+            self.lib.sb_clean(0)
+
     def tone(self, f, sec=1.0):
         n = int(sb.RATE * sec)
         return (self.ct.c_int16 * n)(*[int(9000 * self.math.sin(2 * self.math.pi * f * k / sb.RATE)) for k in range(n)])
@@ -1037,7 +1060,7 @@ class Songs(unittest.TestCase):
             app = sb.App(h.sdl(), False)
         finally:
             sb.SONG_DIRS = old
-        self.assertEqual(app.song_folders, ["01 EP", "02 AMBIENT", "03 FAST TECHNO", "04 HARD TECHNO", "05 AMBIENT DNB"])
+        self.assertEqual(app.song_folders, ["01 EP", "02 AMBIENT", "03 FAST TECHNO", "04 HARD TECHNO", "05 AMBIENT DNB", "06 HACKER"])
         app.page = sb.SONG_PAGE
         app.move(0, 1)                                       # folders: down to AMBIENT
         app.move(1, 0)                                       # open it
@@ -1072,8 +1095,8 @@ class Songs(unittest.TestCase):
         import synthbox_song as ss
         root = os.path.join(h.ROOT, "card", "synthbox")
         files = sorted(glob.glob(os.path.join(root, "songs", "*", "*.json")))
-        self.assertEqual(len(files), 50)
-        for folder in ("01 EP", "02 AMBIENT", "03 FAST TECHNO", "04 HARD TECHNO", "05 AMBIENT DNB"):
+        self.assertEqual(len(files), 60)
+        for folder in ("01 EP", "02 AMBIENT", "03 FAST TECHNO", "04 HARD TECHNO", "05 AMBIENT DNB", "06 HACKER"):
             self.assertEqual(len([f for f in files if "/%s/" % folder in f]), 10, folder)
         fx_names = {n for n, _, _ in sb.FX_LIST}
         for path in files:
@@ -1081,6 +1104,8 @@ class Songs(unittest.TestCase):
             self.assertGreater(song.seconds(), 80, path)
             if "AMBIENT" in path or "TECHNO" in path:     # fast and hard techno too
                 self.assertGreaterEqual(song.seconds(), 180, path)          # the long ones: 3 minutes and more
+            if "HACKER" in path:
+                self.assertTrue(150 <= song.seconds() <= 300, path)          # beats: 2:30 to 5:00
             for rel in song.pads.values():
                 full = os.path.join(root, "samples", rel[6:]) if rel.startswith("START/") else os.path.join(root, "library", rel)
                 self.assertTrue(os.path.exists(full), rel)

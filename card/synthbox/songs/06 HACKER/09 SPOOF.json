@@ -1,0 +1,310 @@
+{
+ "name": "SPOOF",
+ "bpm": 130,
+ "pads": {
+  "1Y": "14 HACK/001 HACK KICK 808.wav",
+  "1X": "14 HACK/006 HACK CLAP.wav",
+  "1A": "14 HACK/008 HACK HAT.wav",
+  "1B": "14 HACK/010 HACK HAT OPEN.wav",
+  "2X": "14 HACK/013 HACK WOB BASS A1.wav",
+  "3Y": "14 HACK/016 HACK ORGAN A3.wav",
+  "3X": "14 HACK/017 HACK DARK KEYS A4.wav",
+  "3A": "14 HACK/020 HACK VOX CHOP A4.wav",
+  "3B": "14 HACK/019 HACK BLEEP A5.wav",
+  "4Y": "14 HACK/018 HACK PAD A3.wav",
+  "4X": "14 HACK/027 HACK RISER DIGITAL.wav",
+  "4A": "14 HACK/026 HACK SUB DROP.wav",
+  "4B": "14 HACK/028 HACK POWER DOWN.wav",
+  "5Y": "14 HACK/021 HACK GLITCH 1.wav",
+  "5X": "14 HACK/022 HACK GLITCH 2.wav",
+  "6Y": "14 HACK/024 HACK MODEM.wav",
+  "6X": "14 HACK/025 HACK KEYBOARD.wav",
+  "5A": "14 HACK/007 HACK RIM.wav"
+ },
+ "parts": {
+  "drums": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x.........x.....x.......x.x.....",
+     "vol": 62
+    },
+    {
+     "pad": "1X",
+     "hits": "....x.......x.......x.......x...",
+     "vol": 56
+    },
+    {
+     "pad": "5A",
+     "hits": "......x........x.....x......x...",
+     "vol": 22
+    }
+   ]
+  },
+  "hats": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "1A",
+     "hits": "..x.x.x...x.x.x...x.x.x...x.x.x.",
+     "vol": 30
+    },
+    {
+     "pad": "1B",
+     "hits": "......x...............x.........",
+     "vol": 26
+    }
+   ]
+  },
+  "bass": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": "C#1 . . C#1 . . . . . . C#1 . . G#1 . . A1 . . A1 . . . . . . A1 . . E2 . . B1 . . B1 . . . . . . B1 . . F#2 . . G#1 . . G#1 . . . . . . G#1 . . D#2 . .",
+     "vol": 56
+    }
+   ]
+  },
+  "lead": {
+   "lanes": [
+    {
+     "pad": "3Y",
+     "notes": "C#4 E4 G#4 C#5 G#4 E4 G#4 E5 A4 C#5 E5 A5 E5 C#5 E5 C#6 B4 D#5 F#5 B5 F#5 D#5 F#5 D#6 G#4 B4 D#5 G#5 D#5 B4 D#5 B5",
+     "step": 4,
+     "vol": 26
+    }
+   ]
+  },
+  "keys": {
+   "lanes": [
+    {
+     "pad": "3X",
+     "notes": "C#4 C#4 A4 A4 B4 B4 G#4 G#4",
+     "step": 16,
+     "vol": 26
+    },
+    {
+     "pad": "3X",
+     "notes": "E4 E4 C#5 C#5 D#5 D#5 B4 B4",
+     "step": 16,
+     "vol": 20
+    },
+    {
+     "pad": "3X",
+     "notes": "G#4 G#4 E5 E5 F#5 F#5 D#5 D#5",
+     "step": 16,
+     "vol": 14
+    }
+   ]
+  },
+  "pad": {
+   "lanes": [
+    {
+     "pad": "4Y",
+     "notes": "C#3 C#3 A3 A3 B3 B3 G#3 G#3",
+     "step": 32,
+     "vol": 22
+    },
+    {
+     "pad": "4Y",
+     "notes": "E3 E3 C#4 C#4 D#4 D#4 B3 B3",
+     "step": 32,
+     "vol": 16
+    },
+    {
+     "pad": "4Y",
+     "notes": "G#3 G#3 E4 E4 F#4 F#4 D#4 D#4",
+     "step": 32,
+     "vol": 10
+    }
+   ]
+  },
+  "vox": {
+   "lanes": [
+    {
+     "pad": "3A",
+     "notes": ". . . . . . . . . . . . . . . . A4 . . . . . . . . . . . . . E4 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . D#4 . C#4 .",
+     "step": 2,
+     "vol": 28
+    }
+   ]
+  },
+  "bleep": {
+   "lanes": [
+    {
+     "pad": "3B",
+     "notes": ". . . . . . . . . . . . . . E5 . . . . . . . . G#5 . . D#5 C#5 . . . . . . . . . . . . . B4 . D#5 . . . . C#5 A4 . D#5 . . E5 . . . F#5 . . . . .",
+     "step": 1,
+     "vol": 18
+    }
+   ]
+  },
+  "glitch": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "5Y",
+     "hits": ".xx.x..x..................x......xx....x.......x.x.........x....",
+     "vol": 30
+    },
+    {
+     "pad": "5X",
+     "hits": ".............x.............................xx.........x.........",
+     "vol": 26
+    }
+   ]
+  },
+  "modem": {
+   "len": 128,
+   "lanes": [
+    {
+     "pad": "6Y",
+     "hits": "x",
+     "vol": 34
+    }
+   ]
+  },
+  "typing": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "6X",
+     "hits": "x",
+     "vol": 34
+    }
+   ]
+  },
+  "rise": {
+   "len": 128,
+   "lanes": [
+    {
+     "pad": "4X",
+     "hits": "................................................................................x",
+     "vol": 48
+    }
+   ]
+  },
+  "hit": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x",
+     "vol": 55
+    }
+   ]
+  },
+  "down": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4B",
+     "hits": "x",
+     "vol": 40
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "BOOT",
+   "bars": 8,
+   "play": [
+    "typing",
+    "modem",
+    "pad",
+    "bleep"
+   ],
+   "fx": [
+    "LO-FI",
+    25,
+    50
+   ]
+  },
+  {
+   "name": "ACCESS",
+   "bars": 8,
+   "play": [
+    "hats",
+    "pad",
+    "keys",
+    "glitch",
+    "typing"
+   ],
+   "fx": [
+    "HP FILTER",
+    35,
+    30
+   ]
+  },
+  {
+   "name": "HACK",
+   "bars": 40,
+   "play": [
+    "hit",
+    "drums",
+    "hats",
+    "bass",
+    "lead",
+    "keys",
+    "glitch"
+   ],
+   "fx": [
+    "AUTO WAH",
+    30,
+    45
+   ]
+  },
+  {
+   "name": "TRACE",
+   "bars": 8,
+   "play": [
+    "down",
+    "pad",
+    "vox",
+    "bleep",
+    "glitch",
+    "rise"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    45,
+    50
+   ]
+  },
+  {
+   "name": "HACK 2",
+   "bars": 40,
+   "play": [
+    "hit",
+    "drums",
+    "hats",
+    "bass",
+    "lead",
+    "keys",
+    "vox",
+    "glitch"
+   ],
+   "fx": [
+    "PHASER",
+    35,
+    50
+   ]
+  },
+  {
+   "name": "LOGOUT",
+   "bars": 8,
+   "play": [
+    "pad",
+    "keys",
+    "modem"
+   ],
+   "fx": [
+    "REVERB",
+    60,
+    50
+   ]
+  }
+ ]
+}

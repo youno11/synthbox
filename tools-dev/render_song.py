@@ -27,7 +27,7 @@ RATE = sb.RATE
 
 def engine():
     lib = ctypes.CDLL(os.path.join(APP, "libsynthbox_x86_64.so"))
-    assert lib.sb_version() == 10, "engine version"
+    assert lib.sb_version() == 11, "engine version"
     i16p = ctypes.POINTER(ctypes.c_int16)
     lib.sb_load.argtypes = [ctypes.c_int, i16p, ctypes.c_int]
     lib.sb_song_add.argtypes = [ctypes.c_uint, ctypes.c_int, ctypes.c_uint, ctypes.c_int]

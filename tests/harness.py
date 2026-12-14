@@ -1,5 +1,7 @@
 """Shared helpers: run the sampler headless with SDL's dummy video and disk audio drivers,
 push fake controller events, and read back the rendered frame."""
+import os as _os
+_os.environ.setdefault("SBX_CLEAN", "0")      # bit-exact engine tests; the clean stage has its own test
 import ctypes
 import json
 import os

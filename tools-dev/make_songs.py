@@ -742,11 +742,93 @@ for i, (file, name, bpm, root, scale, prog, kit, atmos, vox_i, pad_i, shape, pla
     SONGS.append(dict(dnb_song(file, name, bpm, root, scale, prog, kit, plan, fx, atmos, vox_i, pad_i, shape, "dnb%d" % i, reese), folder="05 AMBIENT DNB"))
 
 
+
+# ---- 06 HACKER: ten dark, glitchy, techy beats (2:30-5:00): trap, drill, UK garage, grime, glitch-hop,
+# boom bap and dark synth, the kind of music that plays while someone breaks into a city's network ----
+HK = "14 HACK/"
+H_K808, H_KHARD, H_KSHORT, H_SN, H_SNG, H_CLAP, H_RIM, H_HAT, H_HATT, H_HATO = [HK + n + ".wav" for n in (
+    "001 HACK KICK 808", "002 HACK KICK HARD", "003 HACK KICK SHORT", "004 HACK SNARE TRAP", "005 HACK SNARE GATED", "006 HACK CLAP",
+    "007 HACK RIM", "008 HACK HAT", "009 HACK HAT TIGHT", "010 HACK HAT OPEN")]
+H_808, H_SQB, H_WOB, H_ARP, H_PULSE, H_ORGAN, H_KEYS, H_PAD, H_BLEEP, H_VOX = [HK + n + ".wav" for n in (
+    "011 HACK 808 A1", "012 HACK SQUARE BASS A1", "013 HACK WOB BASS A1", "014 HACK ARP LEAD A4", "015 HACK PULSE LEAD A4", "016 HACK ORGAN A3",
+    "017 HACK DARK KEYS A4", "018 HACK PAD A3", "019 HACK BLEEP A5", "020 HACK VOX CHOP A4")]
+H_GL = [HK + "%03d HACK GLITCH %d.wav" % (21 + k, k + 1) for k in range(3)]
+H_MODEM, H_TYPE, H_DROP, H_RISE, H_DOWN = [HK + n + ".wav" for n in ("024 HACK MODEM", "025 HACK KEYBOARD", "026 HACK SUB DROP", "027 HACK RISER DIGITAL", "028 HACK POWER DOWN")]
+
+STYLES = {   # 32-step drums: kick, snare, hats, open hat; bass rhythm per bar (R root, F fifth, O octave); lead step
+    "trap": ("x.........x.....x.....x...x.....", "........x...............x.......", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.x", "..............x...............x.", "R.........R.....", 2),
+    "drill": ("x.....x.........x.....x...x.....", "........x..............x........", "x..x..x.x..x..x.x..x..x.x..x.xx.", "......................x.........", "R.....R...O.....", 2),
+    "ukg": ("x.........x.....x.......x.x.....", "....x.......x.......x.......x...", "..x.x.x...x.x.x...x.x.x...x.x.x.", "......x...............x.........", "R..R......R..F..", 4),
+    "grime": ("x.......x.x.....x.........x.....", "........x...............x.......", "x...x...x...x...x...x...x...x.x.", "..........................x.....", "R..R...R..R.R...", 2),
+    "glitch": ("x.....x...x.....x.x...x...x.....", "....x.......x.......x.......x..x", "x.x.x.xxx.x.x.x.x.x.x.xxx.x.x.xx", "..x.......x.......x.......x.....", "R.....R...R.....", 2),
+    "boombap": ("x.......x.x.....x.....x...x.....", "....x.......x.......x.......x...", "x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.", "..............................x.", "R.......R.R.....", 4),
+    "dark": ("x...x...x...x...x...x...x...x...", "....x.......x.......x.......x...", "..x...x...x...x...x...x...x...x.", "..x...x...x...x...x...x...x...x.", "RRRRRRRRRRRRRRRR", 1),
+}
+
+
+def hack_beat(file, name, bpm, root, scale, prog, style, kit, plan, fx, seed, lead=H_ARP, shape=(0, 2, 4, 7, 4, 2, 4, 9), bass=H_808, chords=H_KEYS,
+              lead_step=None, glitch=0):
+    rnd = random.Random(seed)
+    key = Key(root, scale)
+    k, sn, hh, oh, brh, ls = STYLES[style]
+    kick, snare, hat = kit
+    pads = {"1Y": kick, "1X": snare, "1A": hat, "1B": H_HATO, "2X": bass, "3Y": lead, "3X": chords, "3A": H_VOX, "3B": H_BLEEP,
+            "4Y": H_PAD, "4X": H_RISE, "4A": H_DROP, "4B": H_DOWN, "5Y": H_GL[glitch % 3], "5X": H_GL[(glitch + 1) % 3], "6Y": H_MODEM, "6X": H_TYPE, "5A": H_RIM}
+    gl = "".join("x" if rnd.random() < 0.08 else "." for _ in range(64))
+    gl2 = "".join("x" if rnd.random() < 0.05 else "." for _ in range(64))
+    parts = {
+        "drums": {"len": 32, "lanes": [{"pad": "1Y", "hits": k, "vol": 62}, {"pad": "1X", "hits": sn, "vol": 56}, {"pad": "5A", "hits": "......x........x.....x......x...", "vol": 22}]},
+        "hats": {"len": 32, "lanes": [{"pad": "1A", "hits": hh, "vol": 30}, {"pad": "1B", "hits": oh, "vol": 26}]},
+        "bass": {"lanes": [bass_lane("2X", key, prog, 1, brh, 56)]},
+        "lead": {"lanes": [arp_lane("3Y", key, prog, 4, shape, 26, step=lead_step or ls)]},
+        "keys": {"lanes": chord_lanes("3X", key, [d for d in prog for _ in range(2)], 4, 26, every=16)},
+        "pad": {"lanes": chord_lanes("4Y", key, [d for d in prog for _ in range(2)], 3, 22, every=32)},
+        "vox": {"lanes": [melody_lane("3A", key, rnd, len(prog) * 2, 4, 0.10, 28, step=2)]},
+        "bleep": {"lanes": [melody_lane("3B", key, rnd, len(prog), 5, 0.2, 18, step=1)]},
+        "glitch": {"len": 64, "lanes": [{"pad": "5Y", "hits": gl, "vol": 30}, {"pad": "5X", "hits": gl2, "vol": 26}]},
+        "modem": once("6Y", 34, 128), "typing": once("6X", 34, 32),
+        "rise": {"len": 128, "lanes": [{"pad": "4X", "hits": "." * 80 + "x", "vol": 48}]},
+        "hit": once("4A", 55), "down": once("4B", 40),
+    }
+    sections = [sec(sn_, bars, [w for w in what.split() if w in parts], fx[i % len(fx)]) for i, (sn_, bars, what) in enumerate(plan)]
+    return {"file": file, "name": name, "bpm": bpm, "pads": pads, "parts": parts, "sections": sections}
+
+
+def hplan(a, b, c, d, e, f):
+    return [("BOOT", a, "typing modem pad bleep"), ("ACCESS", b, "hats pad keys glitch typing"), ("HACK", c, "hit drums hats bass lead keys glitch"),
+            ("TRACE", d, "down pad vox bleep glitch rise"), ("HACK 2", e, "hit drums hats bass lead keys vox glitch"), ("LOGOUT", f, "pad keys modem")]
+
+
+HFX = lambda a, b: [["LO-FI", 25, 50], ["HP FILTER", 35, 30], [a, 30, 45], ["TAPE ECHO", 45, 50], [b, 35, 50], ["REVERB", 60, 50]]
+HACK = [
+    ("01 ROOT ACCESS", "ROOT ACCESS", 140, "C", "minor", [0, 5, 3, 4], "trap", (H_K808, H_CLAP, H_HAT), hplan(8, 8, 32, 8, 32, 8), HFX("WARM SAT", "CRUSHER"), {}),
+    ("02 DEAD DROP", "DEAD DROP", 142, "F", "phrygian", [0, 1, 0, 6], "drill", (H_KSHORT, H_SN, H_HATT), hplan(8, 8, 32, 8, 32, 8), HFX("WARM SAT", "RING MOD"), {"lead": H_KEYS, "shape": (0, None, 2, None, 4, None, 1, None)}),
+    ("03 CCTV", "CCTV", 132, "A", "minor", [0, 3, 6, 4], "ukg", (H_KSHORT, H_RIM, H_HATT), hplan(8, 8, 40, 8, 40, 8), HFX("CHORUS", "PHASER"), {"lead": H_ORGAN, "bass": H_SQB, "shape": (0, None, 2, None, 4, 2, None, None)}),
+    ("04 BOTNET", "BOTNET", 140, "E", "minor", [0, 0, 5, 6], "grime", (H_KHARD, H_SNG, H_HAT), hplan(8, 8, 32, 8, 32, 8), HFX("DISTORTION", "CRUSHER"), {"bass": H_SQB, "lead": H_PULSE, "glitch": 1}),
+    ("05 PACKET LOSS", "PACKET LOSS", 105, "D", "dorian", [0, 3, 4, 3], "glitch", (H_KHARD, H_SN, H_HAT), hplan(4, 8, 24, 8, 24, 4), HFX("CRUSHER", "SLICER"), {"bass": H_WOB, "glitch": 2}),
+    ("06 BACKDOOR", "BACKDOOR", 92, "G", "minor", [0, 5, 2, 6], "boombap", (H_K808, H_SN, H_HAT), hplan(4, 8, 24, 8, 24, 4), HFX("VINYL", "WARM SAT"), {"lead": H_KEYS, "shape": (0, 2, 4, None, 7, None, 4, 2)}),
+    ("07 ZERO DAY", "ZERO DAY", 100, "B", "minor", [0, 5, 3, 6], "dark", (H_KHARD, H_SNG, H_HAT), hplan(8, 8, 32, 8, 32, 8), HFX("PHASER", "FLANGER"), {"lead": H_PULSE, "lead_step": 1, "shape": (0, 2, 4, 7, 9, 7, 4, 2)}),
+    ("08 FIREWALL", "FIREWALL", 150, "D#", "minor", [0, 1, 5, 6], "trap", (H_KHARD, H_SNG, H_HATT), hplan(8, 8, 40, 8, 40, 8), HFX("DISTORTION", "CRUSHER"), {"lead": H_PULSE, "glitch": 2}),
+    ("09 SPOOF", "SPOOF", 130, "C#", "minor", [0, 5, 6, 4], "ukg", (H_K808, H_CLAP, H_HAT), hplan(8, 8, 40, 8, 40, 8), HFX("AUTO WAH", "PHASER"), {"lead": H_ORGAN, "bass": H_WOB}),
+    ("10 GHOST USER", "GHOST USER", 86, "A", "dorian", [0, 3, 0, 4], "boombap", (H_KSHORT, H_RIM, H_HATT), hplan(4, 8, 28, 8, 28, 4), HFX("TAPE ECHO", "CHORUS"), {"lead": H_KEYS, "shape": (0, None, 4, None, 2, None, 6, None)}),
+]
+for i, (file, name, bpm, root, scale, prog, style, kit, plan, fx, extra) in enumerate(HACK):
+    SONGS.append(dict(hack_beat(file, name, bpm, root, scale, prog, style, kit, plan, fx, "hack%d" % i, **extra), folder="06 HACKER"))
+
+
 def main():
     import shutil
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
     for s in SONGS:
+        crackle_pads = {p for p, path in s["pads"].items() if path == CRACKLE}
+        for part in s["parts"].values():
+            for lane in part["lanes"]:
+                if lane["pad"] in crackle_pads:
+                    lane["vol"] = int(lane.get("vol", 100) * 0.6)          # 1.20: less hiss
+        for sc in s["sections"]:
+            if sc.get("fx") and sc["fx"][0] == "VINYL":
+                sc["fx"] = [sc["fx"][0], sc["fx"][1], min(sc["fx"][2], 35)]
         s = dict(s)
         fname = s.pop("file")
         folder = os.path.join(OUT, s.pop("folder"))

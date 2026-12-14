@@ -11,7 +11,11 @@
    thread, so its timing is exact and it keeps playing while the screen is busy.
    Version 6: 32 slots, slot 24 previews sounds from the library.
    Version 8: 18 more master effects (filters, EQ, modulation, drive, dynamics, echo, pitch).
-   Version 7: sequencer length 1..64 steps, 64-bit step masks. */
+   Version 7: sequencer length 1..64 steps, 64-bit step masks.
+   Version 11: cleaner, fuller sound. Pitched voices use 4-point cubic interpolation instead of
+   linear (less aliasing hiss), and a master stage always runs after the effect: DC block, a
+   small low shelf for body, a gentle top roll-off for hiss, and a smooth limiter in place of
+   hard clipping. sb_clean(0) turns the master stage off. */
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
@@ -43,7 +47,25 @@ static volatile int metro_beat = 0;   /* beats counted since switch-on */
 static int click_pos = -1, click_accent = 0;
 #define CLICK_LEN 660                 /* 30 ms */
 
-int sb_version(void) { return 10; }
+int sb_version(void) { return 11; }
+
+/* ---- master clean stage (version 11) ----------------------------------------------------- */
+static int clean_on = 1;
+static float cl_dc_x = 0, cl_dc_y = 0, cl_low = 0, cl_top = 0, cl_env = 0;
+void sb_clean(int on) { clean_on = on ? 1 : 0; }
+int sb_clean_on(void) { return clean_on; }
+static float clean_stage(float x) {
+    float y = x - cl_dc_x + 0.9975f * cl_dc_y; cl_dc_x = x; cl_dc_y = y;        /* DC block, about 9 Hz */
+    cl_low += 0.034f * (y - cl_low);                                            /* body: +2.5 dB under ~120 Hz */
+    y += 0.33f * cl_low;
+    cl_top += 0.79f * (y - cl_top);                                             /* gentle roll-off from ~8 kHz */
+    y = cl_top * 1.12f;                                                         /* a little make-up */
+    float a = y < 0 ? -y : y;                                                   /* limiter: instant attack, ~120 ms release */
+    if (a > cl_env) cl_env = a; else cl_env += (a - cl_env) * 0.00038f;
+    if (cl_env > 0.84f) y *= 0.84f / cl_env;
+    if (y > 0.97f || y < -0.97f) y = tanhf(y);                                  /* safety, never a hard edge */
+    return y;
+}
 
 /* ---- master effect ------------------------------------------------------------------- */
 enum { FX_OFF, FX_LOFI, FX_VINYL, FX_CASSETTE, FX_FILTER, FX_DELAY, FX_REVERB,
@@ -158,7 +180,7 @@ static float fx_process(float x) {
         y = tanhf(y * (1.0f + a * 2.0f)) / (1.0f + a * 0.6f);
         if (frand() > 1.0f - 0.0006f * (0.2f + b * 3.0f)) crackle = frand() * (0.06f + b * 0.2f);
         crackle *= 0.86f;
-        y += crackle + frand() * 0.004f * b;
+        y += crackle * 0.6f + frand() * 0.0012f * b;      /* v11: quieter hiss */
         break;
     }
     case FX_CASSETTE: {                     /* c1 wow and flutter, c2 saturation */
@@ -781,10 +803,14 @@ void sb_callback(void *userdata, uint8_t *stream, int len) {
             if (vo->step_q16 == ONE_Q16) {
                 smp = s->data[idx];
             } else {
-                int frac = (int)(vo->pos_q16 & 0xFFFF);
-                int a = s->data[idx];
-                int b = idx + 1 < s->len ? s->data[idx + 1] : 0;
-                smp = a + (int)(((int64_t)(b - a) * frac) >> 16);
+                /* 4-point cubic (Catmull-Rom): smoother than a straight line, so pitched notes hiss less */
+                float t = (float)(vo->pos_q16 & 0xFFFF) * (1.0f / 65536.0f);
+                float p0 = idx > 0 ? s->data[idx - 1] : s->data[idx];
+                float p1 = s->data[idx];
+                float p2 = idx + 1 < s->len ? s->data[idx + 1] : 0.0f;
+                float p3 = idx + 2 < s->len ? s->data[idx + 2] : 0.0f;
+                float c = p1 + 0.5f * t * (p2 - p0 + t * (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3 + t * (3.0f * (p1 - p2) + p3 - p0)));
+                smp = (int)c;
             }
             bus[vo->bus] += vo->gain == 256 ? smp : (smp * vo->gain) >> 8;
             vo->pos_q16 += vo->step_q16;
@@ -796,6 +822,10 @@ void sb_callback(void *userdata, uint8_t *stream, int len) {
             float yv = fx_process((float)acc / 32768.0f) * 32768.0f;
             if (!(yv > -1e6f && yv < 1e6f)) { yv = 0; fx_reset(); }   /* NaN or runaway: clear the effect */
             acc = (int32_t)(yv > 40000.0f ? 40000.0f : (yv < -40000.0f ? -40000.0f : yv));
+        }
+        if (clean_on) {
+            float yv = clean_stage((float)acc / 32768.0f) * 32767.0f;
+            acc = (int32_t)yv;
         }
         if (acc > 32767) acc = 32767;
         if (acc < -32768) acc = -32768;

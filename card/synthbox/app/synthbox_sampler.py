@@ -48,7 +48,7 @@ DIM = (104, 104, 112)
 GRID = (36, 36, 42)
 ALERT = (255, 60, 48)
 PAD_COLORS = [OP_BLUE, OP_GREEN, OP_WHITE, OP_ORANGE]   # Y X A B, like four colour-coded encoders
-VERSION = "1.19.0"
+VERSION = "1.20.0"
 PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB", "SONG", "MIX"]
 SONG_PAGE = 8
 MIX_PAGE = 9
@@ -311,7 +311,7 @@ def load_engine():
     if lib is None:
         return None
     try:
-        if lib.sb_version() != 10:
+        if lib.sb_version() != 11:
             return None
     except AttributeError:
         return None
@@ -365,6 +365,9 @@ def load_engine():
     lib.sb_deck_pos.argtypes = [ctypes.c_int]
     lib.sb_deck_pos.restype = ctypes.c_int
     lib.sb_metro.argtypes = [ctypes.c_int, ctypes.c_int]
+    lib.sb_clean.argtypes = [ctypes.c_int]
+    lib.sb_clean.restype = None
+    lib.sb_clean(0 if os.environ.get("SBX_CLEAN") == "0" else 1)   # clean master stage; tests that compare bits turn it off
     lib.sb_metro.restype = None
     lib.sb_metro_beat.argtypes = []
     lib.sb_metro_beat.restype = ctypes.c_int
