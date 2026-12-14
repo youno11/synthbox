@@ -1,0 +1,206 @@
+{
+ "name": "RED LINE",
+ "bpm": 146,
+ "pads": {
+  "1Y": "01 KICKS/010 KICK DIRTY.wav",
+  "1X": "03 CLAPS/005 CLAP SNAP.wav",
+  "1A": "04 HATS/004 HAT CLOSED.wav",
+  "1B": "04 HATS/003 HAT OPEN.wav",
+  "2X": "07 BASS/004 BASS SUB C2.wav",
+  "5Y": "05 PERC/008 PERC RIM.wav",
+  "4B": "10 FX/001 FX RISER.wav",
+  "4A": "10 FX/003 FX IMPACT.wav",
+  "3X": "08 SYNTH/019 SYN STAB FS MIN7.wav",
+  "6A": "12 METRO/009 METRO 1.wav"
+ },
+ "parts": {
+  "kick": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x...x...x...x..."
+    }
+   ]
+  },
+  "hats": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1A",
+     "hits": "xoxoxoxoxoxoxoxo",
+     "vol": 42
+    },
+    {
+     "pad": "1B",
+     "hits": "..x...x...x...x.",
+     "vol": 52
+    }
+   ]
+  },
+  "clap": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1X",
+     "hits": "....x.......x...",
+     "vol": 70
+    }
+   ]
+  },
+  "perc": {
+   "len": 24,
+   "lanes": [
+    {
+     "pad": "5Y",
+     "hits": "x..x..x..x..x.....x.....",
+     "vol": 50
+    }
+   ]
+  },
+  "rumble": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": ". . F1 . . . F1 . . . F1 . . . F1 . . . F1 . . . F1 . . . F1 . . . F1 . . . A#1 . . . A#1 . . . A#1 . . . A#1 . . . C2 . . . C2 . . . C2 . . . C2 .",
+     "vol": 50
+    }
+   ]
+  },
+  "rise": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4B",
+     "hits": "x",
+     "vol": 82
+    }
+   ]
+  },
+  "hit": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x",
+     "vol": 90
+    }
+   ]
+  },
+  "stab": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "3X",
+     "hits": "x.....x...x.....",
+     "vol": 50
+    }
+   ]
+  },
+  "tex0": {
+   "len": 256,
+   "lanes": [
+    {
+     "pad": "6A",
+     "hits": "x",
+     "vol": 45
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "INTRO",
+   "bars": 16,
+   "play": [
+    "kick",
+    "hats",
+    "tex0"
+   ],
+   "fx": [
+    "HP FILTER",
+    40,
+    30
+   ]
+  },
+  {
+   "name": "BUILD",
+   "bars": 16,
+   "play": [
+    "kick",
+    "hats",
+    "perc",
+    "rumble"
+   ],
+   "fx": [
+    "DISTORTION",
+    25,
+    40
+   ]
+  },
+  {
+   "name": "MAIN",
+   "bars": 32,
+   "play": [
+    "hit",
+    "kick",
+    "hats",
+    "clap",
+    "perc",
+    "rumble",
+    "stab"
+   ],
+   "fx": [
+    "DISTORTION",
+    35,
+    45
+   ]
+  },
+  {
+   "name": "BREAK",
+   "bars": 8,
+   "play": [
+    "stab",
+    "tex0",
+    "rise"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    50,
+    55
+   ]
+  },
+  {
+   "name": "MAIN 2",
+   "bars": 32,
+   "play": [
+    "hit",
+    "kick",
+    "hats",
+    "clap",
+    "perc",
+    "rumble",
+    "stab"
+   ],
+   "fx": [
+    "FLANGER",
+    35,
+    40
+   ]
+  },
+  {
+   "name": "OUTRO",
+   "bars": 16,
+   "play": [
+    "kick",
+    "hats",
+    "tex0"
+   ],
+   "fx": [
+    "HP FILTER",
+    60,
+    35
+   ]
+  }
+ ]
+}

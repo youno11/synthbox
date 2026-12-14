@@ -1037,7 +1037,7 @@ class Songs(unittest.TestCase):
             app = sb.App(h.sdl(), False)
         finally:
             sb.SONG_DIRS = old
-        self.assertEqual(app.song_folders, ["01 EP", "02 AMBIENT", "03 FAST TECHNO"])
+        self.assertEqual(app.song_folders, ["01 EP", "02 AMBIENT", "03 FAST TECHNO", "04 HARD TECHNO"])
         app.page = sb.SONG_PAGE
         app.move(0, 1)                                       # folders: down to AMBIENT
         app.move(1, 0)                                       # open it
@@ -1048,7 +1048,7 @@ class Songs(unittest.TestCase):
         app.page = sb.MIX_PAGE
         app.mix_pad(0)                                       # Y: deck A plays
         app.mix_row = 4
-        for _ in range(14):
+        for _ in range(21):
             app.mix_move(1, 0)                               # deck B track: into the techno folder
         self.assertIn("03 FAST TECHNO", app.songs[app.decks[1]["song_i"]])
         app.mix_pad(2)                                       # A: deck B plays
@@ -1072,12 +1072,14 @@ class Songs(unittest.TestCase):
         import synthbox_song as ss
         root = os.path.join(h.ROOT, "card", "synthbox")
         files = sorted(glob.glob(os.path.join(root, "songs", "*", "*.json")))
-        self.assertEqual(len(files), 18)
+        self.assertEqual(len(files), 40)
+        for folder in ("01 EP", "02 AMBIENT", "03 FAST TECHNO", "04 HARD TECHNO"):
+            self.assertEqual(len([f for f in files if "/%s/" % folder in f]), 10, folder)
         fx_names = {n for n, _, _ in sb.FX_LIST}
         for path in files:
             song = ss.load_song(path)
             self.assertGreater(song.seconds(), 80, path)
-            if "AMBIENT" in path or "TECHNO" in path:
+            if "AMBIENT" in path or "TECHNO" in path:     # fast and hard techno too
                 self.assertGreaterEqual(song.seconds(), 180, path)          # the long ones: 3 minutes and more
             for rel in song.pads.values():
                 full = os.path.join(root, "samples", rel[6:]) if rel.startswith("START/") else os.path.join(root, "library", rel)

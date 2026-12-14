@@ -1,0 +1,230 @@
+{
+ "name": "CONTROL ROOM",
+ "bpm": 157,
+ "pads": {
+  "1Y": "01 KICKS/037 KICK CRUSH.wav",
+  "1X": "03 CLAPS/026 CLAP WIDE.wav",
+  "1A": "04 HATS/008 HAT CRUSH.wav",
+  "1B": "04 HATS/003 HAT OPEN.wav",
+  "2X": "07 BASS/004 BASS SUB C2.wav",
+  "5Y": "START/11_ratchet_clicks.wav",
+  "4B": "10 FX/001 FX RISER.wav",
+  "4A": "10 FX/003 FX IMPACT.wav",
+  "3X": "08 SYNTH/007 SYN STAB FS MIN9.wav",
+  "2B": "07 BASS/001 BASS ACID A1.wav",
+  "6A": "12 METRO/008 CARRIAGE 3.wav"
+ },
+ "parts": {
+  "kick": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x...x...x...x..."
+    }
+   ]
+  },
+  "hats": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1A",
+     "hits": "xoxoxoxoxoxoxoxo",
+     "vol": 42
+    },
+    {
+     "pad": "1B",
+     "hits": "..x...x...x...x.",
+     "vol": 52
+    }
+   ]
+  },
+  "clap": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1X",
+     "hits": "....x.......x...",
+     "vol": 70
+    }
+   ]
+  },
+  "perc": {
+   "len": 22,
+   "lanes": [
+    {
+     "pad": "5Y",
+     "hits": "......x.......x.....x.",
+     "vol": 50
+    }
+   ]
+  },
+  "rumble": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": ". . A1 . . . A1 . . . A1 . . . A1 . . . G2 . . . G2 . . . G2 . . . G2 . . . F2 . . . F2 . . . F2 . . . F2 . . . G2 . . . G2 . . . G2 . . . G2 .",
+     "vol": 50
+    }
+   ]
+  },
+  "rise": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4B",
+     "hits": "x",
+     "vol": 82
+    }
+   ]
+  },
+  "hit": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x",
+     "vol": 90
+    }
+   ]
+  },
+  "stab": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "3X",
+     "hits": "x.......x.......",
+     "vol": 50
+    }
+   ]
+  },
+  "acid": {
+   "lanes": [
+    {
+     "pad": "2B",
+     "notes": "A1 A1 A2 A1 C2 A1 E2 A1  A1 A1 G2 A1 C2 D2 E2 A1",
+     "vol": 48
+    }
+   ]
+  },
+  "tex0": {
+   "len": 256,
+   "lanes": [
+    {
+     "pad": "6A",
+     "hits": "x",
+     "vol": 50
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "ENTRY",
+   "bars": 8,
+   "play": [
+    "kick",
+    "tex0"
+   ],
+   "fx": [
+    "HP FILTER",
+    40,
+    30
+   ]
+  },
+  {
+   "name": "PRESSURE",
+   "bars": 16,
+   "play": [
+    "kick",
+    "hats",
+    "perc",
+    "rumble"
+   ],
+   "fx": [
+    "RING MOD",
+    40,
+    45
+   ]
+  },
+  {
+   "name": "HARD",
+   "bars": 32,
+   "play": [
+    "hit",
+    "kick",
+    "hats",
+    "clap",
+    "perc",
+    "rumble",
+    "stab"
+   ],
+   "fx": [
+    "RING MOD",
+    55,
+    55
+   ]
+  },
+  {
+   "name": "STOP",
+   "bars": 8,
+   "play": [
+    "tex0",
+    "stab",
+    "rise"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    50,
+    55
+   ]
+  },
+  {
+   "name": "HARDER",
+   "bars": 32,
+   "play": [
+    "hit",
+    "kick",
+    "hats",
+    "clap",
+    "perc",
+    "rumble",
+    "stab",
+    "acid"
+   ],
+   "fx": [
+    "DISTORTION",
+    45,
+    55
+   ]
+  },
+  {
+   "name": "CRUSH",
+   "bars": 16,
+   "play": [
+    "kick",
+    "perc",
+    "rumble",
+    "acid"
+   ],
+   "fx": [
+    "COMPRESSOR",
+    50,
+    55
+   ]
+  },
+  {
+   "name": "EXIT",
+   "bars": 16,
+   "play": [
+    "kick",
+    "tex0"
+   ],
+   "fx": [
+    "HP FILTER",
+    60,
+    35
+   ]
+  }
+ ]
+}

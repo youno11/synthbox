@@ -1,0 +1,208 @@
+{
+ "name": "DIAL-UP",
+ "bpm": 94,
+ "pads": {
+  "1Y": "01 KICKS/015 KICK DEEP.wav",
+  "1X": "02 SNARES/001 SNARE LOFI.wav",
+  "1B": "04 HATS/002 HAT TICK.wav",
+  "4Y": "START/19_tape_chord.wav",
+  "4X": "09 KEYS/022 KEYS EPIANO A4.wav",
+  "3B": "08 SYNTH/005 SYN PLUCK E4.wav",
+  "4A": "09 KEYS/013 KEYS MUSICBOX C5.wav",
+  "2X": "07 BASS/004 BASS SUB C2.wav",
+  "2B": "START/22_vinyl_crackle.wav",
+  "6B": "11 CHILDHOOD/011 NOKIA RING 2X.wav"
+ },
+ "parts": {
+  "bed": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "4Y",
+     "hits": "x",
+     "vol": 58
+    }
+   ]
+  },
+  "dust": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "2B",
+     "hits": "x",
+     "vol": 38
+    }
+   ]
+  },
+  "chords": {
+   "lanes": [
+    {
+     "pad": "4X",
+     "notes": "A3 F4 C4 G4",
+     "step": 16,
+     "vol": 46
+    },
+    {
+     "pad": "4X",
+     "notes": "C4 A4 E4 B4",
+     "step": 16,
+     "vol": 40
+    },
+    {
+     "pad": "4X",
+     "notes": "E4 C5 G4 D5",
+     "step": 16,
+     "vol": 34
+    }
+   ]
+  },
+  "arp": {
+   "lanes": [
+    {
+     "pad": "3B",
+     "notes": "A4 C5 E5 C5 A5 E5 C5 E5 F5 A5 C6 A5 F6 C6 A5 C6 C5 E5 G5 E5 C6 G5 E5 G5 G5 B5 D6 B5 G6 D6 B5 D6",
+     "step": 2,
+     "vol": 42
+    }
+   ]
+  },
+  "bells": {
+   "lanes": [
+    {
+     "pad": "4A",
+     "notes": ". . C6 . . . . . . . . . E6 . . . F6 . . . . . . C6 . . . . . . . .",
+     "step": 4,
+     "vol": 36
+    }
+   ]
+  },
+  "bass": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": "A1 . . . . . A1 . . . A1 . . . . . F2 . . . . . F2 . . . F2 . . . . . C2 . . . . . C2 . . . C2 . . . . . G2 . . . . . G2 . . . G2 . . . . .",
+     "vol": 76
+    }
+   ]
+  },
+  "beat": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x.........x.x.......x.....x.....",
+     "vol": 75
+    },
+    {
+     "pad": "1X",
+     "hits": "....x..........o....x...........",
+     "vol": 55
+    },
+    {
+     "pad": "1B",
+     "hits": "..x...x...x...x...x...x...x..xx.",
+     "vol": 30
+    }
+   ]
+  },
+  "tex0": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "6B",
+     "hits": "x",
+     "vol": 65
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "RING",
+   "bars": 4,
+   "play": [
+    "tex0",
+    "bed",
+    "dust"
+   ],
+   "fx": [
+    "LO-FI",
+    40,
+    45
+   ]
+  },
+  {
+   "name": "CONNECT",
+   "bars": 8,
+   "play": [
+    "bed",
+    "arp",
+    "dust"
+   ],
+   "fx": [
+    "CASSETTE",
+    25,
+    40
+   ]
+  },
+  {
+   "name": "ONLINE",
+   "bars": 16,
+   "play": [
+    "chords",
+    "arp",
+    "beat",
+    "bass",
+    "dust"
+   ],
+   "fx": [
+    "VINYL",
+    35,
+    45
+   ]
+  },
+  {
+   "name": "CHAT",
+   "bars": 8,
+   "play": [
+    "chords",
+    "bells",
+    "tex0"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    45,
+    50
+   ]
+  },
+  {
+   "name": "ONLINE 2",
+   "bars": 16,
+   "play": [
+    "chords",
+    "arp",
+    "bells",
+    "beat",
+    "bass"
+   ],
+   "fx": [
+    "CHORUS",
+    45,
+    45
+   ]
+  },
+  {
+   "name": "LOG OFF",
+   "bars": 4,
+   "play": [
+    "bed",
+    "tex0"
+   ],
+   "fx": [
+    "LO-FI",
+    55,
+    45
+   ]
+  }
+ ]
+}

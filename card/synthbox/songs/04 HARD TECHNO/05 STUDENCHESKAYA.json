@@ -1,0 +1,218 @@
+{
+ "name": "STUDENCHESKAYA",
+ "bpm": 150,
+ "pads": {
+  "1Y": "01 KICKS/037 KICK CRUSH.wav",
+  "1X": "03 CLAPS/015 CLAP HALL.wav",
+  "1A": "04 HATS/008 HAT CRUSH.wav",
+  "1B": "04 HATS/003 HAT OPEN.wav",
+  "2X": "07 BASS/004 BASS SUB C2.wav",
+  "5Y": "05 PERC/012 PERC CONGA.wav",
+  "4B": "10 FX/001 FX RISER.wav",
+  "4A": "10 FX/003 FX IMPACT.wav",
+  "3X": "08 SYNTH/019 SYN STAB FS MIN7.wav",
+  "6A": "12 METRO/005 STATION.wav"
+ },
+ "parts": {
+  "kick": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x...x...x...x..."
+    }
+   ]
+  },
+  "hats": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1A",
+     "hits": "xoxoxoxoxoxoxoxo",
+     "vol": 42
+    },
+    {
+     "pad": "1B",
+     "hits": "..x...x...x...x.",
+     "vol": 52
+    }
+   ]
+  },
+  "clap": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1X",
+     "hits": "....x.......x...",
+     "vol": 70
+    }
+   ]
+  },
+  "perc": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "5Y",
+     "hits": "x..x..x..x.x..x.",
+     "vol": 50
+    }
+   ]
+  },
+  "rumble": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": ". . E1 . . . E1 . . . E1 . . . E1 . . . E1 . . . E1 . . . E1 . . . E1 . . . A1 . . . A1 . . . A1 . . . A1 . . . B1 . . . B1 . . . B1 . . . B1 .",
+     "vol": 50
+    }
+   ]
+  },
+  "rise": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4B",
+     "hits": "x",
+     "vol": 82
+    }
+   ]
+  },
+  "hit": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x",
+     "vol": 90
+    }
+   ]
+  },
+  "stab": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "3X",
+     "hits": "x.......x.......",
+     "vol": 50
+    }
+   ]
+  },
+  "tex0": {
+   "len": 256,
+   "lanes": [
+    {
+     "pad": "6A",
+     "hits": "x",
+     "vol": 65
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "ENTRY",
+   "bars": 8,
+   "play": [
+    "kick",
+    "tex0"
+   ],
+   "fx": [
+    "HP FILTER",
+    40,
+    30
+   ]
+  },
+  {
+   "name": "PRESSURE",
+   "bars": 16,
+   "play": [
+    "kick",
+    "hats",
+    "perc",
+    "rumble"
+   ],
+   "fx": [
+    "DISTORTION",
+    40,
+    45
+   ]
+  },
+  {
+   "name": "HARD",
+   "bars": 32,
+   "play": [
+    "hit",
+    "kick",
+    "hats",
+    "clap",
+    "perc",
+    "rumble",
+    "stab"
+   ],
+   "fx": [
+    "DISTORTION",
+    55,
+    55
+   ]
+  },
+  {
+   "name": "STOP",
+   "bars": 8,
+   "play": [
+    "tex0",
+    "stab",
+    "rise"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    50,
+    55
+   ]
+  },
+  {
+   "name": "HARDER",
+   "bars": 32,
+   "play": [
+    "hit",
+    "kick",
+    "hats",
+    "clap",
+    "perc",
+    "rumble",
+    "stab"
+   ],
+   "fx": [
+    "FLANGER",
+    45,
+    55
+   ]
+  },
+  {
+   "name": "CRUSH",
+   "bars": 16,
+   "play": [
+    "kick",
+    "perc",
+    "rumble"
+   ],
+   "fx": [
+    "OVERDRIVE",
+    50,
+    55
+   ]
+  },
+  {
+   "name": "EXIT",
+   "bars": 16,
+   "play": [
+    "kick",
+    "tex0"
+   ],
+   "fx": [
+    "HP FILTER",
+    60,
+    35
+   ]
+  }
+ ]
+}

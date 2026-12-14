@@ -48,7 +48,7 @@ DIM = (104, 104, 112)
 GRID = (36, 36, 42)
 ALERT = (255, 60, 48)
 PAD_COLORS = [OP_BLUE, OP_GREEN, OP_WHITE, OP_ORANGE]   # Y X A B, like four colour-coded encoders
-VERSION = "1.17.0"
+VERSION = "1.18.0"
 PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB", "SONG", "MIX"]
 SONG_PAGE = 8
 MIX_PAGE = 9
@@ -2409,16 +2409,16 @@ class App:
             self.text("FOLDERS", 16, 44, INK, 3)
             for i, label in enumerate(self.song_folders[:14]):
                 n = sum(1 for p in self.songs if self.song_folder_of(p) == label)
-                self.plate(16, 78 + i * 24, 150, label[:12], 3 if i == self.song_fi else 0, k)
-                self.text("%d" % n, 16 + 150 - 8 - self.text_w("%d" % n, 2), 84 + i * 24, BG if i == self.song_fi else DIM, 2)
+                self.plate(16, 78 + i * 24, 164, label[:14], 3 if i == self.song_fi else 0, k)
+                self.text("%d" % n, 16 + 164 - 8 - self.text_w("%d" % n, 2), 79 + i * 24, DIM, 2)
         else:
             self.chrome("^ V SONG  > PLAY NEXT  < STOP BACK  R2 VHS")
             folder = self.song_folders[self.song_fi] if self.song_folders else "SONGS"
-            self.text(folder[:10], 16, 44, INK, 3)
+            self.text(folder[:14], 16, 44, INK, 3)
             for row, i in enumerate(self.folder_songs()[:14]):
-                label = os.path.splitext(os.path.basename(self.songs[i]))[0].upper()[:14]
+                label = os.path.splitext(os.path.basename(self.songs[i]))[0].upper()[:18]
                 state = 3 if i == self.song_i else (2 if i == self.song_loaded else 0)
-                self.plate(16, 78 + row * 24, 150, label, state, k)
+                self.plate(16, 78 + row * 24, 164, label, state, k)
         x0 = 186
         song = self.song
         if song is None or self.song_loaded != self.song_i or (self.song_view == "folders" and not self.song_play):

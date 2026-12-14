@@ -1,0 +1,211 @@
+{
+ "name": "GRANDMA'S RADIO",
+ "bpm": 78,
+ "pads": {
+  "1Y": "01 KICKS/043 KICK DEEP.wav",
+  "1X": "02 SNARES/006 SNARE LOFI.wav",
+  "1B": "04 HATS/014 HAT TICK.wav",
+  "4Y": "START/19_tape_chord.wav",
+  "4X": "09 KEYS/022 KEYS EPIANO A4.wav",
+  "3B": "09 KEYS/013 KEYS MUSICBOX C5.wav",
+  "4A": "09 KEYS/046 KEYS BELL A4.wav",
+  "2X": "07 BASS/004 BASS SUB C2.wav",
+  "2B": "START/22_vinyl_crackle.wav",
+  "6B": "11 CHILDHOOD/009 CAT PURR 2.wav"
+ },
+ "parts": {
+  "bed": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "4Y",
+     "hits": "x",
+     "vol": 58
+    }
+   ]
+  },
+  "dust": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "2B",
+     "hits": "x",
+     "vol": 38
+    }
+   ]
+  },
+  "chords": {
+   "lanes": [
+    {
+     "pad": "4X",
+     "notes": "F3 D4 A#3 C4",
+     "step": 16,
+     "vol": 46
+    },
+    {
+     "pad": "4X",
+     "notes": "A3 F4 D4 E4",
+     "step": 16,
+     "vol": 40
+    },
+    {
+     "pad": "4X",
+     "notes": "C4 A4 F4 G4",
+     "step": 16,
+     "vol": 34
+    }
+   ]
+  },
+  "arp": {
+   "lanes": [
+    {
+     "pad": "3B",
+     "notes": "F4 A4 C5 F5 . C5 A4 . D5 F5 A5 D6 . A5 F5 . A#4 D5 F5 A#5 . F5 D5 . C5 E5 G5 C6 . G5 E5 .",
+     "step": 2,
+     "vol": 42
+    }
+   ]
+  },
+  "bells": {
+   "lanes": [
+    {
+     "pad": "4A",
+     "notes": ". . . . . . . . F6 . . . . . C6 . . . . . . . . E6 . . . . . . . .",
+     "step": 4,
+     "vol": 36
+    }
+   ]
+  },
+  "bass": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": "F1 . . . . . . . F1 . . . . . . . D2 . . . . . . . D2 . . . . . . . A#1 . . . . . . . A#1 . . . . . . . C2 . . . . . . . C2 . . . . . . .",
+     "vol": 76
+    }
+   ]
+  },
+  "beat": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x.......x.......x.......x.......",
+     "vol": 65
+    },
+    {
+     "pad": "1X",
+     "hits": "........x...............x.....o.",
+     "vol": 45
+    },
+    {
+     "pad": "1B",
+     "hits": "..x...x...x...x...x...x...x...x.",
+     "vol": 28
+    }
+   ]
+  },
+  "tex0": {
+   "len": 160,
+   "lanes": [
+    {
+     "pad": "6B",
+     "hits": "x",
+     "vol": 55
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "INTRO",
+   "bars": 8,
+   "play": [
+    "bed",
+    "dust",
+    "tex0"
+   ],
+   "fx": [
+    "LO-FI",
+    35,
+    40
+   ]
+  },
+  {
+   "name": "CHORDS",
+   "bars": 12,
+   "play": [
+    "bed",
+    "chords",
+    "arp",
+    "dust"
+   ],
+   "fx": [
+    "CASSETTE",
+    30,
+    40
+   ]
+  },
+  {
+   "name": "WALK",
+   "bars": 20,
+   "play": [
+    "chords",
+    "arp",
+    "beat",
+    "bass",
+    "dust"
+   ],
+   "fx": [
+    "VINYL",
+    40,
+    45
+   ]
+  },
+  {
+   "name": "AWAY",
+   "bars": 12,
+   "play": [
+    "bed",
+    "chords",
+    "bells",
+    "tex0"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    50,
+    55
+   ]
+  },
+  {
+   "name": "WALK 2",
+   "bars": 20,
+   "play": [
+    "chords",
+    "arp",
+    "bells",
+    "beat",
+    "bass"
+   ],
+   "fx": [
+    "CASSETTE",
+    35,
+    45
+   ]
+  },
+  {
+   "name": "OUTRO",
+   "bars": 8,
+   "play": [
+    "bed",
+    "arp",
+    "tex0"
+   ],
+   "fx": [
+    "LO-FI",
+    50,
+    45
+   ]
+  }
+ ]
+}

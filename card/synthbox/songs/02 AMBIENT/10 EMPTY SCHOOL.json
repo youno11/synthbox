@@ -1,0 +1,225 @@
+{
+ "name": "EMPTY SCHOOL",
+ "bpm": 96,
+ "pads": {
+  "1Y": "01 KICKS/045 KICK BOOM.wav",
+  "1X": "02 SNARES/014 SNARE LOFI.wav",
+  "1B": "04 HATS/004 HAT CLOSED.wav",
+  "4Y": "09 KEYS/025 KEYS PAD C MIN.wav",
+  "4X": "09 KEYS/034 KEYS ORGAN A4.wav",
+  "3B": "09 KEYS/046 KEYS BELL A4.wav",
+  "4A": "09 KEYS/013 KEYS MUSICBOX C5.wav",
+  "2X": "07 BASS/004 BASS SUB C2.wav",
+  "2B": "START/22_vinyl_crackle.wav",
+  "6A": "12 METRO/005 STATION.wav",
+  "6B": "11 CHILDHOOD/010 NOKIA RING.wav"
+ },
+ "parts": {
+  "bed": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "4Y",
+     "hits": "x",
+     "vol": 58
+    }
+   ]
+  },
+  "dust": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "2B",
+     "hits": "x",
+     "vol": 38
+    }
+   ]
+  },
+  "chords": {
+   "lanes": [
+    {
+     "pad": "4X",
+     "notes": "B3 C4 B3 A4",
+     "step": 16,
+     "vol": 46
+    },
+    {
+     "pad": "4X",
+     "notes": "D4 E4 D4 C5",
+     "step": 16,
+     "vol": 40
+    },
+    {
+     "pad": "4X",
+     "notes": "F#4 G4 F#4 E5",
+     "step": 16,
+     "vol": 34
+    }
+   ]
+  },
+  "arp": {
+   "lanes": [
+    {
+     "pad": "3B",
+     "notes": "B4 D5 F#5 . D5 F#5 A5 . C5 E5 G5 . E5 G5 B5 . B4 D5 F#5 . D5 F#5 A5 . A5 C6 E6 . C6 E6 G6 .",
+     "step": 2,
+     "vol": 42
+    }
+   ]
+  },
+  "bells": {
+   "lanes": [
+    {
+     "pad": "4A",
+     "notes": ". . A6 C7 . A6 E6 A6 . . . . . . G6 . . A6 . . . . C7 . . . B6 . . . . .",
+     "step": 4,
+     "vol": 36
+    }
+   ]
+  },
+  "bass": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": "B1 . . . . . . . B1 . B1 . . . . . C2 . . . . . . . C2 . C2 . . . . . B1 . . . . . . . B1 . B1 . . . . . A2 . . . . . . . A2 . A2 . . . . .",
+     "vol": 76
+    }
+   ]
+  },
+  "beat": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x.........x.x.......x.....x.....",
+     "vol": 75
+    },
+    {
+     "pad": "1X",
+     "hits": "....x..........o....x...........",
+     "vol": 55
+    },
+    {
+     "pad": "1B",
+     "hits": "..x...x...x...x...x...x...x..xx.",
+     "vol": 30
+    }
+   ]
+  },
+  "tex0": {
+   "len": 256,
+   "lanes": [
+    {
+     "pad": "6A",
+     "hits": "x",
+     "vol": 35
+    }
+   ]
+  },
+  "tex1": {
+   "len": 128,
+   "lanes": [
+    {
+     "pad": "6B",
+     "hits": "x",
+     "vol": 40
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "INTRO",
+   "bars": 8,
+   "play": [
+    "bed",
+    "dust",
+    "tex0",
+    "tex1"
+   ],
+   "fx": [
+    "RESONATOR",
+    20,
+    35
+   ]
+  },
+  {
+   "name": "CHORDS",
+   "bars": 16,
+   "play": [
+    "bed",
+    "chords",
+    "arp",
+    "dust"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    45,
+    55
+   ]
+  },
+  {
+   "name": "WALK",
+   "bars": 24,
+   "play": [
+    "chords",
+    "arp",
+    "beat",
+    "bass",
+    "dust"
+   ],
+   "fx": [
+    "CASSETTE",
+    25,
+    40
+   ]
+  },
+  {
+   "name": "AWAY",
+   "bars": 16,
+   "play": [
+    "bed",
+    "chords",
+    "bells",
+    "tex0",
+    "tex1"
+   ],
+   "fx": [
+    "REVERB",
+    65,
+    50
+   ]
+  },
+  {
+   "name": "WALK 2",
+   "bars": 24,
+   "play": [
+    "chords",
+    "arp",
+    "bells",
+    "beat",
+    "bass"
+   ],
+   "fx": [
+    "PHASER",
+    35,
+    40
+   ]
+  },
+  {
+   "name": "OUTRO",
+   "bars": 8,
+   "play": [
+    "bed",
+    "arp",
+    "tex0",
+    "tex1"
+   ],
+   "fx": [
+    "REVERB",
+    70,
+    55
+   ]
+  }
+ ]
+}

@@ -13,3 +13,4 @@ card/synthbox/DISABLE_AUTOSTART
 # your own sounds: shipped in the update zip, kept out of the public repo
 card/synthbox/library/11 CHILDHOOD/
 renders/
+card/synthbox/library/12 METRO/

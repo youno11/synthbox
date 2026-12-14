@@ -1,0 +1,201 @@
+{
+ "name": "METRO KID",
+ "bpm": 112,
+ "pads": {
+  "1Y": "START/01_phonk_kick.wav",
+  "1X": "START/03_phonk_clap.wav",
+  "1A": "START/04_memphis_hat.wav",
+  "1B": "04 HATS/003 HAT OPEN.wav",
+  "2X": "06 808/010 808 A1.wav",
+  "5Y": "START/06_cowbell_high.wav",
+  "4B": "10 FX/001 FX RISER.wav",
+  "4A": "10 FX/003 FX IMPACT.wav",
+  "6A": "12 METRO/002 DOORS VOICE.wav",
+  "6X": "12 METRO/006 CARRIAGE 1.wav"
+ },
+ "parts": {
+  "kick": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x...x...x...x..."
+    }
+   ]
+  },
+  "hats": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1A",
+     "hits": "xxxxxxxxxxxxxxxx",
+     "vol": 42
+    },
+    {
+     "pad": "1B",
+     "hits": "..x...x...x...x.",
+     "vol": 52
+    }
+   ]
+  },
+  "clap": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1X",
+     "hits": "....x.......x...",
+     "vol": 70
+    }
+   ]
+  },
+  "perc": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "5Y",
+     "hits": "x..x..x...x.x...",
+     "vol": 50
+    }
+   ]
+  },
+  "rumble": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": "A1 . . . . . A1 . . . A1 . . . . . A1 . . . . . A1 . . . A1 . . . . . F2 . . . . . F2 . . . F2 . . . . . G2 . . . . . G2 . . . G2 . . . . .",
+     "vol": 50
+    }
+   ]
+  },
+  "rise": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4B",
+     "hits": "x",
+     "vol": 82
+    }
+   ]
+  },
+  "hit": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x",
+     "vol": 90
+    }
+   ]
+  },
+  "tex0": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "6A",
+     "hits": "x",
+     "vol": 80
+    }
+   ]
+  },
+  "tex1": {
+   "len": 256,
+   "lanes": [
+    {
+     "pad": "6X",
+     "hits": "x",
+     "vol": 45
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "STATION",
+   "bars": 4,
+   "play": [
+    "tex0",
+    "tex1"
+   ],
+   "fx": [
+    "RING MOD",
+    20,
+    35
+   ]
+  },
+  {
+   "name": "DOORS",
+   "bars": 8,
+   "play": [
+    "kick",
+    "hats",
+    "perc"
+   ],
+   "fx": [
+    "WARM SAT",
+    55,
+    60
+   ]
+  },
+  {
+   "name": "RIDE",
+   "bars": 16,
+   "play": [
+    "kick",
+    "hats",
+    "clap",
+    "perc",
+    "rumble"
+   ],
+   "fx": [
+    "DISTORTION",
+    30,
+    45
+   ]
+  },
+  {
+   "name": "TUNNEL",
+   "bars": 8,
+   "play": [
+    "perc",
+    "tex0",
+    "tex1",
+    "rise"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    50,
+    55
+   ]
+  },
+  {
+   "name": "RIDE 2",
+   "bars": 16,
+   "play": [
+    "hit",
+    "kick",
+    "hats",
+    "clap",
+    "perc",
+    "rumble"
+   ],
+   "fx": [
+    "WARM SAT",
+    65,
+    70
+   ]
+  },
+  {
+   "name": "LAST STOP",
+   "bars": 4,
+   "play": [
+    "tex0",
+    "tex1"
+   ],
+   "fx": [
+    "REVERB",
+    60,
+    50
+   ]
+  }
+ ]
+}

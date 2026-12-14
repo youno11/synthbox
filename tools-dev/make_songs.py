@@ -405,6 +405,266 @@ SONGS.append({"folder": "03 FAST TECHNO", "file": "05 HARD GROOVE", "name": "HAR
                sec("GROOVE 2", 40, ["hit", "kick", "hats", "clap", "groove", "groove2", "bass"], ["OVERDRIVE", 50, 55]),
                sec("OUT", 32, ["kick", "hats", "groove"], ["HP FILTER", 45, 35])]})
 
+
+# ---------------------------------------------------------------------------------------------
+# 1.18: more songs. Every folder gets ten. The new ones are built from a few recipes, each song
+# with its own key, tempo, sounds, patterns and order of sections, so they do not sound alike.
+import random
+
+MT = "12 METRO/"
+DOORS, DOORS_V, DEPART, PASS, STATION = MT + "001 DOORS CLOSING.wav", MT + "002 DOORS VOICE.wav", MT + "003 TRAIN DEPART.wav", MT + "004 PASSENGERS.wav", MT + "005 STATION.wav"
+CARRIAGE = [MT + "%03d CARRIAGE %d.wav" % (6 + k, k + 1) for k in range(3)]
+METRO7 = [MT + "%03d METRO %d.wav" % (9 + k, k + 1) for k in range(3)]
+TUNNEL = [MT + "%03d TUNNEL %d.wav" % (12 + k, k + 1) for k in range(2)]
+TRAINPASS = [MT + "%03d TRAIN PASS %d.wav" % (14 + k, k + 1) for k in range(2)]
+NOKIA, NOKIA2 = CH + "010 NOKIA RING.wav", CH + "011 NOKIA RING 2X.wav"
+
+NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+SCALES = {"minor": [0, 2, 3, 5, 7, 8, 10], "dorian": [0, 2, 3, 5, 7, 9, 10], "major": [0, 2, 4, 5, 7, 9, 11],
+          "phrygian": [0, 1, 3, 5, 7, 8, 10], "lydian": [0, 2, 4, 6, 7, 9, 11]}
+
+
+def nm(m):
+    return "%s%d" % (NAMES[m % 12], m // 12 - 1)
+
+
+class Key:
+    def __init__(self, root, scale):
+        self.root = NAMES.index(root)
+        self.sc = SCALES[scale]
+
+    def deg(self, d, octave):
+        """scale degree d (0 = root, may be negative or above 6) in the given octave"""
+        o, i = divmod(d, 7)
+        return nm(12 * (octave + 1 + o) + self.root + self.sc[i])
+
+    def chord(self, d, octave):
+        return [self.deg(d, octave), self.deg(d + 2, octave), self.deg(d + 4, octave)]
+
+
+def chord_lanes(pad, key, prog, octave, vol, every=16):
+    """three lanes: each holds one note of every chord, one chord per `every` steps"""
+    return [{"pad": pad, "notes": " ".join(key.chord(d, octave)[i] for d in prog), "step": every, "vol": vol - 6 * i} for i in range(3)]
+
+
+def arp_lane(pad, key, prog, octave, shape, vol, step=2):
+    out = []
+    for d in prog:
+        for k in shape:
+            out.append("." if k is None else key.deg(d + k, octave))
+    return {"pad": pad, "notes": " ".join(out), "step": step, "vol": vol}
+
+
+def bass_lane(pad, key, prog, octave, rhythm, vol):
+    """rhythm: 16 chars per bar, R = root, F = fifth, O = octave up, . = rest"""
+    out = []
+    for d in prog:
+        for c in rhythm:
+            out.append({"R": key.deg(d, octave), "F": key.deg(d + 4, octave), "O": key.deg(d + 7, octave)}.get(c, "."))
+    return {"pad": pad, "notes": " ".join(out), "vol": vol}
+
+
+def melody_lane(pad, key, rnd, bars, octave, density, vol, step=2):
+    out, d = [], rnd.choice([0, 2, 4])
+    for _ in range(bars * 16 // step):
+        if rnd.random() < density:
+            d = max(-2, min(9, d + rnd.choice([-2, -1, -1, 1, 1, 2, 3, -3])))
+            out.append(key.deg(d, octave))
+        else:
+            out.append(".")
+    return {"pad": pad, "notes": " ".join(out), "step": step, "vol": vol}
+
+
+BREAKS = {
+    "ghost": GHOSTBREAK["lanes"],
+    "half": [{"pad": "1Y", "hits": "x...............x.....x.........", "vol": 75}, {"pad": "1X", "hits": "................x...............", "vol": 55},
+             {"pad": "1B", "hits": "x...x...x...x...x...x...x...x.x.", "vol": 30}],
+    "shuffle": [{"pad": "1Y", "hits": "x.....x.....x...x.....x.....x...", "vol": 75}, {"pad": "1X", "hits": "....x.......x.o.....x.......x...", "vol": 55},
+                {"pad": "1B", "hits": "x.ox.ox.ox.ox.ox.ox.ox.ox.ox.ox.", "vol": 30}],
+    "skip": [{"pad": "1Y", "hits": "x.........x.x.......x.....x.....", "vol": 75}, {"pad": "1X", "hits": "....x..........o....x...........", "vol": 55},
+             {"pad": "1B", "hits": "..x...x...x...x...x...x...x..xx.", "vol": 30}],
+    "dub": [{"pad": "1Y", "hits": "x.......x.......x.......x.......", "vol": 65}, {"pad": "1X", "hits": "........x...............x.....o.", "vol": 45},
+            {"pad": "1B", "hits": "..x...x...x...x...x...x...x...x.", "vol": 28}],
+}
+
+
+def ambient(file, name, bpm, root, scale, prog, sounds, beat, plan, fx, seed, texture=(), shape=(0, 2, 4, 2, 7, 4, 2, 4)):
+    """a long ambient beat song: bed + chords + arpeggio + bells + bass + a break + textures"""
+    rnd = random.Random(seed)
+    key = Key(root, scale)
+    pads = {"1Y": sounds["kick"], "1X": sounds["snare"], "1B": sounds["hat"], "4Y": sounds["bed"], "4X": sounds["chords"],
+            "3B": sounds["arp"], "4A": sounds["bells"], "2X": SUB, "2B": CRACKLE}
+    parts = {"bed": once("4Y", 58, 16), "dust": once("2B", 38, 32),
+             "chords": {"lanes": chord_lanes("4X", key, prog, 3, 46)},
+             "arp": {"lanes": [arp_lane("3B", key, prog, 4, shape, 42)]},
+             "bells": {"lanes": [melody_lane("4A", key, rnd, len(prog) * 2, 5, 0.18, 36, 4)]},
+             "bass": {"lanes": [bass_lane("2X", key, prog, 1, sounds.get("bassline", "R.......R.....R."), 76)]},
+             "beat": {"len": 32, "lanes": [dict(l) for l in BREAKS[beat]]}}
+    for k, (pad, path, every, vol) in enumerate(texture):
+        pads[pad] = path
+        parts["tex%d" % k] = once(pad, vol, every)
+    tex = ["tex%d" % k for k in range(len(texture))]
+    sections = []
+    for i, (sname, bars, what) in enumerate(plan):
+        play = []
+        for w in what.split():
+            play += tex if w == "tex" else ([w] if w in parts else [])
+        sections.append(sec(sname, bars, play, fx[i % len(fx)]))
+    return {"file": file, "name": name, "bpm": bpm, "pads": pads, "parts": parts, "sections": sections}
+
+
+def techno_song(file, name, bpm, root, sounds, hat_pat, perc, bassline, plan, fx, texture=(), stab=None, acid=None, rumble="..R...R...R...R.",
+                clap="....x.......x..."):
+    key = Key(root, "minor")
+    pads = {"1Y": sounds["kick"], "1X": sounds["clap"], "1A": sounds["hat"], "1B": H_OPEN, "2X": sounds.get("bass", SUB),
+            "5Y": sounds["perc"], "4B": RISER, "4A": IMPACT}
+    parts = {"kick": {"len": 16, "lanes": [FOUR]},
+             "hats": {"len": 16, "lanes": [{"pad": "1A", "hits": hat_pat, "vol": 42}, {"pad": "1B", "hits": "..x...x...x...x.", "vol": 52}]},
+             "clap": {"len": 16, "lanes": [{"pad": "1X", "hits": clap, "vol": 70}]},
+             "perc": {"len": len(perc), "lanes": [{"pad": "5Y", "hits": perc, "vol": 50}]},
+             "rumble": {"lanes": [bass_lane("2X", key, bassline, 1, rumble, 50)]},
+             "rise": once("4B", 82), "hit": once("4A", 90)}
+    if stab:
+        pads["3X"] = sounds.get("stab", STAB)
+        parts["stab"] = {"len": len(stab), "lanes": [{"pad": "3X", "hits": stab, "vol": 50}]}
+    if acid:
+        pads["2B"] = ACID
+        parts["acid"] = {"lanes": [{"pad": "2B", "notes": acid, "vol": 48}]}
+    for k, (pad, path, every, vol) in enumerate(texture):
+        pads[pad] = path
+        parts["tex%d" % k] = once(pad, vol, every)
+    tex = ["tex%d" % k for k in range(len(texture))]
+    sections = []
+    for i, (sname, bars, what) in enumerate(plan):
+        play = []
+        for w in what.split():
+            play += tex if w == "tex" else ([w] if w in parts else [])
+        sections.append(sec(sname, bars, play, fx[i % len(fx)]))
+    return {"file": file, "name": name, "bpm": bpm, "pads": pads, "parts": parts, "sections": sections}
+
+
+L = lambda n: "01 KICKS/%03d KICK %s.wav" % n
+KICKS = {n: "01 KICKS/%s.wav" % f for n, f in [(1, "001 KICK CRUSH"), (2, "002 KICK CRUSH"), (3, "003 KICK DIRTY"), (4, "004 KICK BOOM"), (6, "006 KICK PUNCH"),
+         (7, "007 KICK CRUSH"), (10, "010 KICK DIRTY"), (13, "013 KICK TIGHT"), (15, "015 KICK DEEP"), (17, "017 KICK DEEP"), (19, "019 KICK PUNCH"),
+         (24, "024 KICK CRUSH"), (26, "026 KICK BOOM"), (32, "032 KICK CRUSH"), (33, "033 KICK TIGHT"), (37, "037 KICK CRUSH"), (43, "043 KICK DEEP"), (45, "045 KICK BOOM")]}
+SNS = {n: "02 SNARES/%s.wav" % f for n, f in [(6, "006 SNARE LOFI"), (10, "010 SNARE ROOM"), (14, "014 SNARE LOFI"), (17, "017 SNARE ROOM"), (21, "021 SNARE LOFI"), (2, "002 SNARE FAT")]}
+CLAPS = {n: "03 CLAPS/%s.wav" % f for n, f in [(1, "001 CLAP HALL"), (5, "005 CLAP SNAP"), (9, "009 CLAP WIDE"), (15, "015 CLAP HALL"), (16, "016 CLAP SNAP"), (26, "026 CLAP WIDE")]}
+HATS = {n: "04 HATS/%s.wav" % f for n, f in [(2, "002 HAT TICK"), (4, "004 HAT CLOSED"), (5, "005 HAT TICK"), (8, "008 HAT CRUSH"), (11, "011 HAT CRUSH"),
+        (13, "013 HAT CLOSED"), (14, "014 HAT TICK"), (16, "016 HAT CRUSH"), (22, "022 HAT CRUSH"), (25, "025 HAT CLOSED")]}
+PERC = {n: "05 PERC/%s.wav" % f for n, f in [(4, "004 PERC BLOCK"), (8, "008 PERC RIM"), (9, "009 PERC TOM"), (10, "010 PERC BLOCK"), (12, "012 PERC CONGA"),
+        (13, "013 PERC COWBELL"), (15, "015 PERC TOM"), (17, "017 PERC SHAKER"), (20, "020 PERC RIM"), (24, "024 PERC CONGA")]}
+PADS_K = {n: "09 KEYS/%s.wav" % f for n, f in [(5, "005 KEYS PAD E MIN7"), (10, "010 KEYS PAD A MAJ7"), (15, "015 KEYS PAD D MIN9"), (20, "020 KEYS PAD G SUS2"),
+          (25, "025 KEYS PAD C MIN"), (35, "035 KEYS PAD AS MIN7")]}
+STABS = {n: "08 SYNTH/%s.wav" % f for n, f in [(1, "001 SYN STAB C MIN7"), (7, "007 SYN STAB FS MIN9"), (13, "013 SYN STAB C MIN"), (16, "016 SYN STAB DS DIM"),
+         (19, "019 SYN STAB FS MIN7"), (31, "031 SYN STAB FS MIN"), (34, "034 SYN STAB A DIM")]}
+FXS = {n: "10 FX/%s.wav" % f for n, f in [(2, "002 FX DROP"), (5, "005 FX GLITCH"), (12, "012 FX GLITCH"), (13, "013 FX VOX I"), (20, "020 FX VOX U"),
+       (27, "027 FX VOX E"), (34, "034 FX VOX O"), (9, "009 FX DROP")]}
+
+# ---- 01 EP: two more album tracks ---------------------------------------------------------------
+SONGS.append(dict(ambient("09 DIAL UP", "DIAL-UP", 94, "A", "minor", [0, 5, 2, 6],
+    {"kick": K_DEEP, "snare": SN_LOFI, "hat": HATS[2], "bed": TAPECHORD, "chords": EPIANO, "arp": PLUCK, "bells": BOX, "bassline": "R.....R...R....."},
+    "skip", [("RING", 4, "tex bed dust"), ("CONNECT", 8, "bed arp dust"), ("ONLINE", 16, "chords arp beat bass dust"),
+             ("CHAT", 8, "chords bells tex"), ("ONLINE 2", 16, "chords arp bells beat bass"), ("LOG OFF", 4, "bed tex")],
+    [["LO-FI", 40, 45], ["CASSETTE", 25, 40], ["VINYL", 35, 45], ["TAPE ECHO", 45, 50], ["CHORUS", 45, 45], ["LO-FI", 55, 45]], "dialup",
+    texture=[("6B", NOKIA2, 64, 65)]), folder="01 EP"))
+SONGS.append(dict(techno_song("10 METRO KID", "METRO KID", 112, "A",
+    {"kick": KICK, "clap": CLAP, "hat": HAT, "perc": COW_HI, "bass": B808},
+    "xxxxxxxxxxxxxxxx", "x..x..x...x.x...", [0, 0, 5, 6],
+    [("STATION", 4, "tex"), ("DOORS", 8, "kick hats perc"), ("RIDE", 16, "kick hats clap perc rumble"), ("TUNNEL", 8, "perc tex rise"),
+     ("RIDE 2", 16, "hit kick hats clap perc rumble"), ("LAST STOP", 4, "tex")],
+    [["RING MOD", 20, 35], ["WARM SAT", 55, 60], ["DISTORTION", 30, 45], ["TAPE ECHO", 50, 55], ["WARM SAT", 65, 70], ["REVERB", 60, 50]],
+    texture=[("6A", DOORS_V, 64, 80), ("6X", CARRIAGE[0], 256, 45)], rumble="R.....R...R....."), folder="01 EP"))
+
+# ---- 02 AMBIENT: five more, 3-5 minutes each ------------------------------------------------------
+AMB_PLAN = lambda a, b, c, d, e, f: [("INTRO", a, "bed dust tex"), ("CHORDS", b, "bed chords arp dust"), ("WALK", c, "chords arp beat bass dust"),
+                                    ("AWAY", d, "bed chords bells tex"), ("WALK 2", e, "chords arp bells beat bass"), ("OUTRO", f, "bed arp tex")]
+SONGS.append(dict(ambient("06 NEW YEAR TV", "NEW YEAR TV", 84, "D", "dorian", [0, 3, 4, 3],
+    {"kick": KICKS[17], "snare": SNS[10], "hat": HATS[5], "bed": PADS_K[15], "chords": ORGAN, "arp": BELL, "bells": BOX},
+    "half", AMB_PLAN(8, 12, 24, 12, 24, 8), [["CHORUS", 40, 40], ["TAPE ECHO", 45, 50], ["VINYL", 30, 45], ["REVERB", 60, 50], ["CHORUS", 50, 50], ["REVERB", 70, 55]],
+    "newyear", texture=[("6A", PLAY2, 192, 40)], shape=(0, 4, 7, 4, 2, 4, 7, 9)), folder="02 AMBIENT"))
+SONGS.append(dict(ambient("07 GRANDMAS RADIO", "GRANDMA'S RADIO", 78, "F", "major", [0, 5, 3, 4],
+    {"kick": KICKS[43], "snare": SNS[6], "hat": HATS[14], "bed": TAPECHORD, "chords": EPIANO, "arp": BOX, "bells": BELL, "bassline": "R.......F.......".replace("F", "R")},
+    "dub", AMB_PLAN(8, 12, 20, 12, 20, 8), [["LO-FI", 35, 40], ["CASSETTE", 30, 40], ["VINYL", 40, 45], ["TAPE ECHO", 50, 55], ["CASSETTE", 35, 45], ["LO-FI", 50, 45]],
+    "radio", texture=[("6B", CAT2, 160, 55)], shape=(0, 2, 4, 7, None, 4, 2, None)), folder="02 AMBIENT"))
+SONGS.append(dict(ambient("08 NIGHT TRAIN", "NIGHT TRAIN", 92, "E", "minor", [0, 5, 3, 6],
+    {"kick": KICKS[15], "snare": SNS[17], "hat": HATS[13], "bed": DRONE, "chords": EPIANO, "arp": PLUCK, "bells": BELL, "bassline": "R...R...R...R..."},
+    "shuffle", AMB_PLAN(8, 16, 24, 12, 24, 12), [["PHASER", 30, 40], ["TAPE ECHO", 40, 50], ["CHORUS", 40, 45], ["REVERB", 60, 50], ["FLANGER", 30, 40], ["REVERB", 75, 55]],
+    "nighttrain", texture=[("6A", TUNNEL[0], 256, 55), ("6X", TRAINPASS[0], 320, 40)], shape=(0, 2, 4, 2, 0, 2, 4, 6)), folder="02 AMBIENT"))
+SONGS.append(dict(ambient("09 SNOW DAY", "SNOW DAY", 86, "G", "lydian", [0, 1, 0, 4],
+    {"kick": KICKS[17], "snare": SNS[21], "hat": HATS[2], "bed": WARMPAD, "chords": EPIANO, "arp": BOX, "bells": FMBELL, "bassline": "R...........R..."},
+    "ghost", AMB_PLAN(12, 12, 24, 12, 24, 12), [["REVERB", 55, 45], ["CHORUS", 45, 45], ["VINYL", 30, 45], ["TAPE ECHO", 45, 50], ["CHORUS", 55, 50], ["REVERB", 75, 55]],
+    "snowday", texture=[("6A", PLAY1, 192, 40), ("6B", CAT1, 160, 50)], shape=(0, 4, 7, 11, 7, 4, 0, None)), folder="02 AMBIENT"))
+SONGS.append(dict(ambient("10 EMPTY SCHOOL", "EMPTY SCHOOL", 96, "B", "phrygian", [0, 1, 0, 6],
+    {"kick": KICKS[45], "snare": SNS[14], "hat": HATS[4], "bed": PADS_K[25], "chords": ORGAN, "arp": BELL, "bells": BOX, "bassline": "R.......R.R....."},
+    "skip", AMB_PLAN(8, 16, 24, 16, 24, 8), [["RESONATOR", 20, 35], ["TAPE ECHO", 45, 55], ["CASSETTE", 25, 40], ["REVERB", 65, 50], ["PHASER", 35, 40], ["REVERB", 70, 55]],
+    "school", texture=[("6A", STATION, 256, 35), ("6B", NOKIA, 128, 40)], shape=(0, 2, 4, None, 2, 4, 6, None)), folder="02 AMBIENT"))
+
+# ---- 03 FAST TECHNO: five more, over 3 minutes ---------------------------------------------------
+TP = lambda a, b, c, d, e, f: [("INTRO", a, "kick hats tex"), ("BUILD", b, "kick hats perc rumble"), ("MAIN", c, "hit kick hats clap perc rumble stab acid"),
+                              ("BREAK", d, "stab acid tex rise"), ("MAIN 2", e, "hit kick hats clap perc rumble stab acid"), ("OUTRO", f, "kick hats tex")]
+SONGS.append(dict(techno_song("06 RED LINE", "RED LINE", 146, "F",
+    {"kick": KICKS[10], "clap": CLAPS[5], "hat": HATS[4], "perc": PERC[8], "stab": STABS[19]},
+    "xoxoxoxoxoxoxoxo", "x..x..x..x..x.....x.....", [0, 0, 3, 4], TP(16, 16, 32, 8, 32, 16),
+    [["HP FILTER", 40, 30], ["DISTORTION", 25, 40], ["DISTORTION", 35, 45], ["TAPE ECHO", 50, 55], ["FLANGER", 35, 40], ["HP FILTER", 60, 35]],
+    texture=[("6A", METRO7[0], 256, 45)], stab="x.....x...x.....", acid=None), folder="03 FAST TECHNO"))
+SONGS.append(dict(techno_song("07 PANEL HOUSE", "PANEL HOUSE", 150, "C",
+    {"kick": KICKS[6], "clap": CLAPS[16], "hat": HATS[13], "perc": PERC[10]},
+    "x.xxx.xxx.xxx.xx", "x.x..x.x..x.x..x.x..", [0, 5, 0, 6], TP(16, 16, 32, 8, 32, 16),
+    [["FILTER", 40, 30], ["AUTO WAH", 35, 55], ["RESONATOR", 40, 45], ["TAPE ECHO", 55, 55], ["AUTO WAH", 50, 60], ["FILTER", 55, 30]],
+    texture=[("6B", PLAY2, 192, 40)], acid="C2 C2 C3 C2 D#2 C2 G2 C2  C2 A#1 C3 C2 D#2 F2 G2 C2".replace("C2", "C2"), stab=None), folder="03 FAST TECHNO"))
+SONGS.append(dict(techno_song("08 SIGNAL LOST", "SIGNAL LOST", 154, "D",
+    {"kick": KICKS[19], "clap": CLAPS[9], "hat": HATS[25], "perc": FXS[12], "stab": STABS[7]},
+    "x.x.x.x.x.x.x.xx", "x.......x...x.......x...x...", [0, 0, 0, 5], TP(16, 24, 32, 8, 32, 12),
+    [["RING MOD", 25, 40], ["PHASER", 35, 40], ["DISTORTION", 30, 45], ["TAPE ECHO", 55, 60], ["SLICER", 35, 60], ["RING MOD", 40, 40]],
+    texture=[("6A", NOKIA2, 128, 45)], stab="x.......x.....x.x.......", acid=None), folder="03 FAST TECHNO"))
+SONGS.append(dict(techno_song("09 ESCALATOR", "ESCALATOR", 148, "G",
+    {"kick": KICKS[33], "clap": CLAPS[26], "hat": HATS[5], "perc": PERC[13]},
+    "xxxxxxxxxxxxxxxx", "x.x...x.x...x.x...x.", [0, 3, 5, 4], TP(16, 16, 32, 12, 32, 16),
+    [["HP FILTER", 45, 30], ["TREMOLO", 40, 50], ["COMPRESSOR", 60, 50], ["TAPE ECHO", 50, 55], ["OVERDRIVE", 40, 50], ["HP FILTER", 60, 35]],
+    texture=[("6A", DEPART, 256, 45)], acid="G1 G1 G2 G1 A#1 G1 D2 F2  G1 G1 G2 G1 A#1 C2 D2 G1", stab=None, rumble="R...R...R...R..."), folder="03 FAST TECHNO"))
+SONGS.append(dict(techno_song("10 WHITE NIGHTS", "WHITE NIGHTS", 156, "E",
+    {"kick": KICKS[26], "clap": CLAPS[1], "hat": HATS[2], "perc": PERC[17], "stab": STABS[1]},
+    "x.xxx.xxx.xxx.xx", "x..x...x..x..x..x.....x.", [0, 5, 3, 6], TP(16, 16, 40, 8, 32, 16),
+    [["FILTER", 45, 30], ["CHORUS", 40, 40], ["WARM SAT", 50, 55], ["REVERB", 60, 50], ["WARM SAT", 60, 60], ["FILTER", 55, 30]],
+    texture=[("6A", PADS_K[35], 64, 45)], stab="x.....x.....x...", acid=None), folder="03 FAST TECHNO"))
+
+# ---- 04 HARD TECHNO: ten heavy tracks at 150-165, distorted kicks and the metro ----------------------
+HP = lambda a, b, c, d, e, f, g: [("ENTRY", a, "kick tex"), ("PRESSURE", b, "kick hats perc rumble"), ("HARD", c, "hit kick hats clap perc rumble stab"),
+                                 ("STOP", d, "tex stab rise"), ("HARDER", e, "hit kick hats clap perc rumble stab acid"),
+                                 ("CRUSH", f, "kick perc rumble acid"), ("EXIT", g, "kick tex")]
+HT = [
+    ("01 DOORS CLOSING", "DOORS CLOSING", 155, "A", KICKS[1], CLAPS[5], HATS[8], PERC[9], STABS[13], "x.x.x.x.x.x.x.x.", "x..x..x...x..x..",
+     [0, 0, 1, 0], [("6A", DOORS, 256, 70), ("6X", DOORS_V, 128, 75)], None, ["DISTORTION", "CRUSHER", "OVERDRIVE"]),
+    ("02 RAIL GRIND", "RAIL GRIND", 158, "F", KICKS[24], CLAPS[16], HATS[11], METAL, STABS[16], "xxxxxxxxxxxxxxxx", "x.x..x.x..x.x..x.x..x.x.",
+     [0, 0, 0, 1], [("6A", TRAINPASS[1], 320, 55)], "F1 F1 F2 F1 G#1 F1 C2 F1  F1 F1 D#2 F1 G#1 A#1 C2 F1", ["DISTORTION", "RESONATOR", "CRUSHER"]),
+    ("03 PASSENGERS", "PASSENGERS", 152, "D", KICKS[7], CLAPS[9], HATS[16], RATCHET, STABS[31], "x.xxx.xxx.xxx.xx", "......x.......x.",
+     [0, 5, 0, 6], [("6A", PASS, 256, 65)], None, ["OVERDRIVE", "SLICER", "DISTORTION"]),
+    ("04 ZHELEZO", "ZHELEZO", 160, "C", KICKS[32], CLAPS[26], HATS[22], PERC[15], STABS[1], "x.x.x.x.x.x.x.xx", "x...x..x...x..x...x.",
+     [0, 0, 6, 5], [("6A", CARRIAGE[1], 256, 50)], "C2 C2 C3 C2 D#2 C2 G2 C2  C2 C2 A#2 C2 D#2 F2 G2 C2", ["CRUSHER", "DISTORTION", "RING MOD"]),
+    ("05 STUDENCHESKAYA", "STUDENCHESKAYA", 150, "E", KICKS[37], CLAPS[15], HATS[8], PERC[12], STABS[19], "xoxoxoxoxoxoxoxo", "x..x..x..x.x..x.",
+     [0, 0, 3, 4], [("6A", STATION, 256, 65)], None, ["DISTORTION", "FLANGER", "OVERDRIVE"]),
+    ("06 PANIC BUTTON", "PANIC BUTTON", 165, "G", KICKS[2], CLAPS[5], HATS[11], STUTTER, STABS[16], "xxxxxxxxxxxxxxxx", "x.x.x.x.....x.x.x.x.",
+     [0, 1, 0, 1], [("6A", NOKIA2, 128, 55)], "G1 G1 G2 G1 G#1 G1 D2 G1  G1 G1 F2 G1 G#1 A#1 D2 G1", ["CRUSHER", "DISTORTION", "SLICER"]),
+    ("07 DEPOT", "DEPOT", 154, "B", KICKS[24], CLAPS[1], HATS[22], PERC[10], STABS[34], "x.xxx.xxx.xxx.xx", "x.x...x.x...x...x.x.x...",
+     [0, 0, 5, 6], [("6A", METRO7[1], 256, 50), ("6X", DEPART, 320, 45)], None, ["OVERDRIVE", "PHASER", "DISTORTION"]),
+    ("08 NO EXIT", "NO EXIT", 162, "D#", KICKS[1], CLAPS[16], HATS[16], METAL, STABS[13], "x.x.x.x.x.x.x.x.", "x..x..x..x..x..x..x..x..x..x",
+     [0, 0, 0, 0], [("6A", TUNNEL[1], 256, 55), ("6X", DOORS_V, 192, 70)], "D#1 D#1 D#2 D#1 F#1 D#1 A#1 D#1  D#1 D#1 C#2 D#1 F#1 G#1 A#1 D#1", ["DISTORTION", "CRUSHER", "RESONATOR"]),
+    ("09 CONTROL ROOM", "CONTROL ROOM", 157, "A", KICKS[37], CLAPS[26], HATS[8], RATCHET, STABS[7], "xoxoxoxoxoxoxoxo", "......x.......x.....x.",
+     [0, 6, 5, 6], [("6A", CARRIAGE[2], 256, 50)], "A1 A1 A2 A1 C2 A1 E2 A1  A1 A1 G2 A1 C2 D2 E2 A1", ["RING MOD", "DISTORTION", "COMPRESSOR"]),
+    ("10 LAST TRAIN", "LAST TRAIN", 150, "E", KICKS[32], CLAPS[15], HATS[11], PERC[9], STABS[19], "x.xxx.xxx.xxx.xx", "x...x...x.x...x.",
+     [0, 5, 3, 6], [("6A", METRO7[2], 256, 50), ("6X", DOORS, 320, 55)], None, ["OVERDRIVE", "TAPE ECHO", "DISTORTION"]),
+]
+for i, (file, name, bpm, root, kick, clap, hat, perc_s, stab_s, hatp, percp, bassp, tex, acid, fxs) in enumerate(HT):
+    a, b, c = fxs
+    fx = [["HP FILTER", 40, 30], [a, 40, 45], [a, 55, 55], ["TAPE ECHO", 50, 55], [b, 45, 55], [c, 50, 55], ["HP FILTER", 60, 35]]
+    song = techno_song(file, name, bpm, root, {"kick": kick, "clap": clap, "hat": hat, "perc": perc_s, "stab": stab_s},
+                       hatp, percp, bassp, HP(8, 16, 32, 8, 32, 16, 16 if bpm < 160 else 24), fx, texture=tex,
+                       stab=["x.......x.......", "x.....x.....x...", "x..x....x..x....", "x...........x.x."][i % 4], acid=acid,
+                       rumble=["..R...R...R...R.", ".RR..RR..RR..RR.", "..RR..RR..RR..RR", ".R.R.R.R.R.R.R.R"][i % 4])
+    song["pads"]["1Y"] = kick
+    SONGS.append(dict(song, folder="04 HARD TECHNO"))
+
+
 def main():
     import shutil
     if os.path.isdir(OUT):
