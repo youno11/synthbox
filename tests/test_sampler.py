@@ -1037,7 +1037,7 @@ class Songs(unittest.TestCase):
             app = sb.App(h.sdl(), False)
         finally:
             sb.SONG_DIRS = old
-        self.assertEqual(app.song_folders, ["01 EP", "02 AMBIENT", "03 FAST TECHNO", "04 HARD TECHNO"])
+        self.assertEqual(app.song_folders, ["01 EP", "02 AMBIENT", "03 FAST TECHNO", "04 HARD TECHNO", "05 AMBIENT DNB"])
         app.page = sb.SONG_PAGE
         app.move(0, 1)                                       # folders: down to AMBIENT
         app.move(1, 0)                                       # open it
@@ -1072,8 +1072,8 @@ class Songs(unittest.TestCase):
         import synthbox_song as ss
         root = os.path.join(h.ROOT, "card", "synthbox")
         files = sorted(glob.glob(os.path.join(root, "songs", "*", "*.json")))
-        self.assertEqual(len(files), 40)
-        for folder in ("01 EP", "02 AMBIENT", "03 FAST TECHNO", "04 HARD TECHNO"):
+        self.assertEqual(len(files), 50)
+        for folder in ("01 EP", "02 AMBIENT", "03 FAST TECHNO", "04 HARD TECHNO", "05 AMBIENT DNB"):
             self.assertEqual(len([f for f in files if "/%s/" % folder in f]), 10, folder)
         fx_names = {n for n, _, _ in sb.FX_LIST}
         for path in files:

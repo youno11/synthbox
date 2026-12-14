@@ -1,0 +1,291 @@
+{
+ "name": "COLD SUN",
+ "bpm": 174,
+ "pads": {
+  "1Y": "13 DNB/003 DNB KICK SOFT.wav",
+  "1X": "13 DNB/007 DNB SNARE TIGHT.wav",
+  "1A": "13 DNB/011 DNB GHOST 3.wav",
+  "1B": "13 DNB/015 DNB HAT SOFT.wav",
+  "2Y": "13 DNB/017 DNB RIDE.wav",
+  "2A": "13 DNB/016 DNB HAT OPEN.wav",
+  "2X": "13 DNB/021 DNB REESE A1.wav",
+  "3Y": "13 DNB/025 DNB PAD DARK A3.wav",
+  "3X": "13 DNB/027 DNB PIANO A4.wav",
+  "3A": "13 DNB/031 DNB VOX EE A4.wav",
+  "4Y": "13 DNB/035 DNB ATMOS CITY.wav",
+  "4X": "13 DNB/036 DNB RISER LONG.wav",
+  "4A": "13 DNB/039 DNB IMPACT DEEP.wav",
+  "4B": "13 DNB/038 DNB DOWNLIFTER.wav",
+  "5Y": "13 DNB/012 DNB RIM.wav"
+ },
+ "parts": {
+  "break": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x.....x...x.....x.......x.x.....",
+     "vol": 50
+    },
+    {
+     "pad": "1X",
+     "hits": "....x.......x.......x.......x...",
+     "vol": 46
+    },
+    {
+     "pad": "1A",
+     "hits": "......o.o.....o..o.o.....o...o.o",
+     "vol": 28
+    }
+   ]
+  },
+  "half": {
+   "len": 32,
+   "lanes": [
+    {
+     "pad": "1Y",
+     "hits": "x...........x...x...............",
+     "vol": 48
+    },
+    {
+     "pad": "1X",
+     "hits": "........x...............x.......",
+     "vol": 44
+    },
+    {
+     "pad": "1A",
+     "hits": "...o......o.....o..o......o.....",
+     "vol": 26
+    }
+   ]
+  },
+  "hats": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "1B",
+     "hits": "x.xxx.xxx.xxx.xx",
+     "vol": 34
+    }
+   ]
+  },
+  "ride": {
+   "len": 16,
+   "lanes": [
+    {
+     "pad": "2Y",
+     "hits": "x...x...x...x...",
+     "vol": 26
+    },
+    {
+     "pad": "2A",
+     "hits": "..........x.....",
+     "vol": 22
+    }
+   ]
+  },
+  "rim": {
+   "len": 20,
+   "lanes": [
+    {
+     "pad": "5Y",
+     "hits": "x....x....x..x......",
+     "vol": 34
+    }
+   ]
+  },
+  "sub": {
+   "lanes": [
+    {
+     "pad": "2X",
+     "notes": "B1 . . . . . . . . . B1 . . . . . G2 . . . . . . . . . G2 . . . . . E2 . . . . . . . . . E2 . . . . . F#2 . . . . . . . . . F#2 . . . . .",
+     "vol": 46
+    }
+   ]
+  },
+  "pad": {
+   "lanes": [
+    {
+     "pad": "3Y",
+     "notes": "B3 B3 G4 G4 E4 E4 F#4 F#4",
+     "step": 16,
+     "vol": 30
+    },
+    {
+     "pad": "3Y",
+     "notes": "D4 D4 B4 B4 G4 G4 A4 A4",
+     "step": 16,
+     "vol": 24
+    },
+    {
+     "pad": "3Y",
+     "notes": "F#4 F#4 D5 D5 B4 B4 C#5 C#5",
+     "step": 16,
+     "vol": 18
+    }
+   ]
+  },
+  "piano": {
+   "lanes": [
+    {
+     "pad": "3X",
+     "notes": "B4 F#5 B5 F#6 B5 F#5 . F#5 G5 D6 G6 D7 G6 D6 . D6 E5 B5 E6 B6 E6 B5 . B5 F#5 C#6 F#6 C#7 F#6 C#6 . C#6",
+     "step": 2,
+     "vol": 20
+    }
+   ]
+  },
+  "vox": {
+   "lanes": [
+    {
+     "pad": "3A",
+     "notes": ". . . C#5 . . . . . . . . . . . . . B4 . . . . . . C#5 . . . . . . .",
+     "step": 4,
+     "vol": 30
+    }
+   ]
+  },
+  "atmos": {
+   "len": 64,
+   "lanes": [
+    {
+     "pad": "4Y",
+     "hits": "x",
+     "vol": 36
+    }
+   ]
+  },
+  "rise": {
+   "len": 128,
+   "lanes": [
+    {
+     "pad": "4X",
+     "hits": "................................................................................x",
+     "vol": 60
+    }
+   ]
+  },
+  "hit": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4A",
+     "hits": "x",
+     "vol": 60
+    }
+   ]
+  },
+  "down": {
+   "len": 4096,
+   "lanes": [
+    {
+     "pad": "4B",
+     "hits": "x",
+     "vol": 55
+    }
+   ]
+  }
+ },
+ "sections": [
+  {
+   "name": "INTRO",
+   "bars": 16,
+   "play": [
+    "atmos",
+    "pad",
+    "piano"
+   ],
+   "fx": [
+    "REVERB",
+    55,
+    45
+   ]
+  },
+  {
+   "name": "RISE",
+   "bars": 16,
+   "play": [
+    "atmos",
+    "pad",
+    "piano",
+    "hats",
+    "rise"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    40,
+    45
+   ]
+  },
+  {
+   "name": "DROP",
+   "bars": 40,
+   "play": [
+    "hit",
+    "break",
+    "hats",
+    "ride",
+    "sub",
+    "pad",
+    "vox",
+    "rim"
+   ],
+   "fx": [
+    "PHASER",
+    40,
+    45
+   ]
+  },
+  {
+   "name": "FLOAT",
+   "bars": 24,
+   "play": [
+    "down",
+    "atmos",
+    "pad",
+    "piano",
+    "vox",
+    "half"
+   ],
+   "fx": [
+    "REVERB",
+    65,
+    55
+   ]
+  },
+  {
+   "name": "DROP 2",
+   "bars": 40,
+   "play": [
+    "hit",
+    "break",
+    "hats",
+    "ride",
+    "sub",
+    "pad",
+    "piano",
+    "vox",
+    "rim"
+   ],
+   "fx": [
+    "CHORUS",
+    45,
+    50
+   ]
+  },
+  {
+   "name": "OUTRO",
+   "bars": 16,
+   "play": [
+    "atmos",
+    "pad",
+    "piano"
+   ],
+   "fx": [
+    "TAPE ECHO",
+    50,
+    55
+   ]
+  }
+ ]
+}

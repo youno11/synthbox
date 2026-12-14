@@ -665,6 +665,83 @@ for i, (file, name, bpm, root, kick, clap, hat, perc_s, stab_s, hatp, percp, bas
     SONGS.append(dict(song, folder="04 HARD TECHNO"))
 
 
+
+# ---- 05 AMBIENT DNB: ten airy drum & bass tracks at 170-176, chopped two-step breaks, deep sub,
+# long pads, soft piano and vocal chops, built on the 13 DNB sounds -------------------------------
+DN = "13 DNB/"
+DK = [DN + n + ".wav" for n in ("001 DNB KICK TIGHT", "002 DNB KICK ROUND", "003 DNB KICK SOFT", "004 DNB KICK PUNCH")]
+DS = [DN + n + ".wav" for n in ("005 DNB SNARE CRACK", "006 DNB SNARE ROOM", "007 DNB SNARE TIGHT", "008 DNB SNARE SOFT")]
+DG = [DN + n + ".wav" for n in ("009 DNB GHOST 1", "010 DNB GHOST 2", "011 DNB GHOST 3")]
+D_RIM, D_HAT, D_TICK, D_HSOFT, D_HOPEN, D_RIDE, D_SHAKE = [DN + n + ".wav" for n in ("012 DNB RIM", "013 DNB HAT CLOSED", "014 DNB HAT TICK", "015 DNB HAT SOFT", "016 DNB HAT OPEN", "017 DNB RIDE", "018 DNB SHAKER")]
+D_SUB, D_REESE = DN + "019 DNB SUB A1.wav", DN + "021 DNB REESE A1.wav"
+D_PADS = [DN + n + ".wav" for n in ("023 DNB PAD WARM A3", "024 DNB PAD GLASS A3", "025 DNB PAD DARK A3", "026 DNB PAD CHOIR A3")]
+D_PIANO, D_PIANO_SOFT = DN + "027 DNB PIANO A4.wav", DN + "028 DNB PIANO SOFT A4.wav"
+D_VOX = [DN + n + ".wav" for n in ("029 DNB VOX AH A4", "030 DNB VOX OH A4", "031 DNB VOX EE A4", "032 DNB VOX OO A4")]
+D_RAIN, D_WIND, D_CITY = DN + "033 DNB ATMOS RAIN.wav", DN + "034 DNB ATMOS WIND.wav", DN + "035 DNB ATMOS CITY.wav"
+D_RISE, D_RISE_S, D_DOWN, D_IMPACT, D_STOP = [DN + n + ".wav" for n in ("036 DNB RISER LONG", "037 DNB RISER SHORT", "038 DNB DOWNLIFTER", "039 DNB IMPACT DEEP", "040 DNB TAPE STOP")]
+
+# two-bar breaks (32 sixteenths): kick, snare, ghost snares
+DNB_BREAKS = [
+    ("x.........x.....x.....x...x.....", "....x.......x.......x.......x...", "..o....o.o....o...o....o...o.o.."),
+    ("x.........x.....x.........x.....", "....x.......x.......x.......x..x", ".o....o..o..o.o..o....o....o...."),
+    ("x.....x...x.....x.......x.x.....", "....x.......x.......x.......x...", "......o.o.....o..o.o.....o...o.o"),
+    ("x.x.......x.....x.x.....x.......", "....x.......x.......x.......x.x.", "...o...o..o..o.....o.o...o...o.."),
+]
+HALFTIME = ("x...........x...x...............", "........x...............x.......", "...o......o.....o..o......o.....")
+
+
+def dnb_song(file, name, bpm, root, scale, prog, kit, plan, fx, atmos, vox_i, pad_i, piano_shape, seed, reese=False):
+    rnd = random.Random(seed)
+    key = Key(root, scale)
+    k, sn, gh = DNB_BREAKS[kit % 4]
+    hk, hs, hg = HALFTIME
+    pads = {"1Y": DK[kit % 4], "1X": DS[kit % 4], "1A": DG[kit % 3], "1B": [D_HAT, D_TICK, D_HSOFT, D_SHAKE][kit % 4],
+            "2Y": D_RIDE, "2A": D_HOPEN, "2X": D_REESE if reese else D_SUB, "3Y": D_PADS[pad_i], "3X": D_PIANO_SOFT if kit % 2 else D_PIANO,
+            "3A": D_VOX[vox_i], "4Y": atmos, "4X": D_RISE, "4A": D_IMPACT, "4B": D_DOWN, "5Y": D_RIM}
+    hat = ["x.x.x.x.x.x.x.x.", "xxx.xxx.xxx.xxx.", "x.xxx.xxx.xxx.xx", "..x...x...x...x."][kit % 4]
+    long_prog = [d for d in prog for _ in range(2)]          # a chord every two bars
+    parts = {
+        "break": {"len": 32, "lanes": [{"pad": "1Y", "hits": k, "vol": 50}, {"pad": "1X", "hits": sn, "vol": 46}, {"pad": "1A", "hits": gh, "vol": 28}]},
+        "half": {"len": 32, "lanes": [{"pad": "1Y", "hits": hk, "vol": 48}, {"pad": "1X", "hits": hs, "vol": 44}, {"pad": "1A", "hits": hg, "vol": 26}]},
+        "hats": {"len": 16, "lanes": [{"pad": "1B", "hits": hat, "vol": 34}]},
+        "ride": {"len": 16, "lanes": [{"pad": "2Y", "hits": "x...x...x...x...", "vol": 26}, {"pad": "2A", "hits": "..........x.....", "vol": 22}]},
+        "rim": {"len": 24 if kit % 2 else 20, "lanes": [{"pad": "5Y", "hits": ("x.....x..x....x........." if kit % 2 else "x....x....x..x......"), "vol": 34}]},
+        "sub": {"lanes": [bass_lane("2X", key, prog, 1, ["R...........R...", "R.......R.....R.", "R.........R.....", "R...R.......R..."][kit % 4], 46)]},
+        "pad": {"lanes": chord_lanes("3Y", key, long_prog, 3, 30, every=16)},
+        "piano": {"lanes": [arp_lane("3X", key, prog, 4, piano_shape, 20, step=2)]},
+        "vox": {"lanes": [melody_lane("3A", key, rnd, len(prog) * 2, 4, 0.12, 30, step=4)]},
+        "atmos": once("4Y", 36, 64),
+        "rise": {"len": 128, "lanes": [{"pad": "4X", "hits": "." * 80 + "x", "vol": 60}]},
+        "hit": once("4A", 60),
+        "down": once("4B", 55),
+    }
+    sections = []
+    for i, (sname, bars, what) in enumerate(plan):
+        sections.append(sec(sname, bars, [w for w in what.split() if w in parts], fx[i % len(fx)]))
+    return {"file": file, "name": name, "bpm": bpm, "pads": pads, "parts": parts, "sections": sections}
+
+
+DNB_PLAN = [("INTRO", 16, "atmos pad piano"), ("RISE", 16, "atmos pad piano hats rise"), ("DROP", 40, "hit break hats ride sub pad vox rim"),
+            ("FLOAT", 24, "down atmos pad piano vox half"), ("DROP 2", 40, "hit break hats ride sub pad piano vox rim"), ("OUTRO", 16, "atmos pad piano")]
+DNB_PLAN_B = [("INTRO", 8, "atmos pad"), ("PIANO", 16, "atmos pad piano"), ("HALF", 16, "half hats sub pad piano"), ("DROP", 40, "hit break hats ride sub pad vox"),
+              ("FLOAT", 16, "down atmos pad vox"), ("DROP 2", 40, "hit break hats ride rim sub pad piano vox"), ("OUTRO", 16, "atmos pad piano")]
+DFX = lambda a, b: [["REVERB", 55, 45], ["TAPE ECHO", 40, 45], [a, 40, 45], ["REVERB", 65, 55], [b, 45, 50], ["TAPE ECHO", 50, 55], ["REVERB", 70, 55]]
+DNB = [
+    ("01 BLUE HOUR", "BLUE HOUR", 172, "A", "minor", [0, 5, 2, 6], 0, D_RAIN, 0, 0, (0, 2, 4, 7, 4, 2, 4, None), DNB_PLAN, DFX("CHORUS", "PHASER"), False),
+    ("02 WINDOW SEAT", "WINDOW SEAT", 174, "F", "minor", [0, 3, 5, 4], 1, D_CITY, 1, 1, (0, 4, 7, 4, 2, 4, 9, 4), DNB_PLAN_B, DFX("PHASER", "CHORUS"), False),
+    ("03 PAPER PLANES", "PAPER PLANES", 170, "D", "dorian", [0, 3, 0, 4], 2, D_WIND, 2, 1, (0, 2, 4, 6, 4, 2, None, 2), DNB_PLAN, DFX("CHORUS", "WARM SAT"), False),
+    ("04 AFTERGLOW", "AFTERGLOW", 172, "C", "minor", [0, 5, 6, 4], 3, D_RAIN, 3, 3, (0, 4, 2, 7, 4, 9, 7, 4), DNB_PLAN_B, DFX("FLANGER", "CHORUS"), True),
+    ("05 STARLINK", "STARLINK", 174, "E", "minor", [0, 2, 5, 6], 0, D_WIND, 1, 2, (0, 7, 4, 9, 7, 4, 2, None), DNB_PLAN, DFX("RING MOD", "CHORUS"), True),
+    ("06 SOFT FOCUS", "SOFT FOCUS", 170, "G", "dorian", [0, 4, 3, 0], 1, D_RAIN, 0, 1, (0, 2, 4, 2, 0, 2, 4, 6), DNB_PLAN_B, DFX("CHORUS", "WARM SAT"), False),
+    ("07 COLD SUN", "COLD SUN", 174, "B", "minor", [0, 5, 3, 4], 2, D_CITY, 2, 2, (0, 4, 7, 11, 7, 4, None, 4), DNB_PLAN, DFX("PHASER", "CHORUS"), True),
+    ("08 HOME BY MORNING", "HOME BY MORNING", 172, "F#", "minor", [0, 6, 5, 6], 3, D_WIND, 3, 0, (0, 2, 4, 7, None, 7, 4, 2), DNB_PLAN_B, DFX("CHORUS", "CHORUS"), False),
+    ("09 LIGHTS OUT", "LIGHTS OUT", 176, "C#", "minor", [0, 5, 2, 4], 0, D_CITY, 0, 3, (0, 4, 2, 4, 7, 4, 2, 4), DNB_PLAN, DFX("FLANGER", "WARM SAT"), True),
+    ("10 BALLOONS", "BALLOONS", 170, "D", "minor", [0, 5, 3, 6], 1, D_RAIN, 1, 1, (0, 2, 4, 9, 7, 4, 2, None), DNB_PLAN_B, DFX("CHORUS", "PHASER"), False),
+]
+for i, (file, name, bpm, root, scale, prog, kit, atmos, vox_i, pad_i, shape, plan, fx, reese) in enumerate(DNB):
+    SONGS.append(dict(dnb_song(file, name, bpm, root, scale, prog, kit, plan, fx, atmos, vox_i, pad_i, shape, "dnb%d" % i, reese), folder="05 AMBIENT DNB"))
+
+
 def main():
     import shutil
     if os.path.isdir(OUT):

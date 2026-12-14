@@ -48,7 +48,7 @@ DIM = (104, 104, 112)
 GRID = (36, 36, 42)
 ALERT = (255, 60, 48)
 PAD_COLORS = [OP_BLUE, OP_GREEN, OP_WHITE, OP_ORANGE]   # Y X A B, like four colour-coded encoders
-VERSION = "1.18.0"
+VERSION = "1.19.0"
 PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB", "SONG", "MIX"]
 SONG_PAGE = 8
 MIX_PAGE = 9
@@ -2685,12 +2685,14 @@ class App:
         self.text("%d SOUNDS" % total, 140, 50, DIM, 2)
         y0, rh = 78, 24
         # folders on grey plates
-        for i, folder in enumerate(self.lib_folders[:LIB_ROWS]):
+        ftop = max(0, min(self.lib_fi - LIB_ROWS // 2, len(self.lib_folders) - LIB_ROWS))   # scroll when there are more folders than rows
+        for j, folder in enumerate(self.lib_folders[ftop:ftop + LIB_ROWS]):
+            i = ftop + j
             if i == self.lib_fi:
                 state = 3 if self.lib_level == 0 else 2
             else:
                 state = 0 if self.lib_level == 0 else 1
-            self.plate(16, y0 + i * rh, 124, folder[:12], state, k)
+            self.plate(16, y0 + j * rh, 124, folder[:12], state, k)
         # sounds of the highlighted folder
         names = self.lib_sounds(self.lib_fi)
         top = max(0, min(self.lib_si - LIB_ROWS // 2, len(names) - LIB_ROWS))
