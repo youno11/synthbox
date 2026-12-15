@@ -48,10 +48,11 @@ DIM = (104, 104, 112)
 GRID = (36, 36, 42)
 ALERT = (255, 60, 48)
 PAD_COLORS = [OP_BLUE, OP_GREEN, OP_WHITE, OP_ORANGE]   # Y X A B, like four colour-coded encoders
-VERSION = "1.20.0"
-PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB", "SONG", "MIX"]
+VERSION = "1.21.0"
+PAGES = ["PADS", "WAVE", "LIST", "REC", "KEYS", "FX", "SEQ", "LIB", "SONG", "MIX", "TAPE"]
 SONG_PAGE = 8
 MIX_PAGE = 9
+TAPE_PAGE = 10
 DECK_BASE = [32, 64]                 # engine slots for deck A and deck B sounds
 MIX_ROWS = ["TRACK", "VOL", "FILTER", "TEMPO"]
 KEYS_PAGE, REC_PAGE, WAVE_PAGE, FX_PAGE, SEQ_PAGE, LIB_PAGE = 4, 3, 1, 5, 6, 7
@@ -609,6 +610,14 @@ class App:
         self.wave_cache = {}
         self.volume = 0.8
         self.flash = [0] * (BANKS * PADS)
+        self.tape_marks = []
+        self.tape_seen = [0] * (BANKS * PADS)
+        self.tape_song_seen = {}
+        self.tape_keys_seen = set()
+        self.tape_style = 0
+        self.tape_glitch = 0
+        self.tape_sec = -1
+        self.tape_t0 = 0
         self.voices = []
         self.held = set()
         self.held_since = 0
@@ -1653,6 +1662,9 @@ class App:
             self.set_fx(d2=-5)
         elif b == cfg.get("r2") and self.page == FX_PAGE:
             self.set_fx(d2=5)
+        elif b in (cfg.get("l2"), cfg.get("r2")) and self.page == TAPE_PAGE:
+            self.tape_style = (self.tape_style + (1 if b == cfg.get("r2") else -1)) % 3
+            self.dirty = True
         elif b == cfg.get("l2") and self.page == KEYS_PAGE:
             self.octave = max(-2, self.octave - 1)
         elif b == cfg.get("r2") and self.page == KEYS_PAGE:
@@ -2675,6 +2687,161 @@ class App:
             self.text("MIX NEEDS THE C ENGINE", 16, 420, ALERT, 2)
         self.flush_and_present()
 
+    def _scale(self, c, f):
+        f = 0.0 if f < 0 else (1.0 if f > 1 else f)
+        return (int(c[0] * f), int(c[1] * f), int(c[2] * f))
+
+    def tape_hue(self, idx, midi, keys):
+        if keys and midi is not None:
+            return COLORS[int(round(midi)) % len(COLORS)]
+        base = PAD_COLORS[idx % PADS]
+        bank = idx // PADS
+        return self._scale(base, 0.55 + 0.45 * bank / max(1, BANKS - 1))
+
+    def tape_reel(self, cx, cy, r, ang, accent):
+        for yy in range(int(cy - r), int(cy + r) + 1):
+            dy = yy + 0.5 - cy
+            if abs(dy) > r:
+                continue
+            dx = int(math.sqrt(r * r - dy * dy))
+            self.fill(cx - dx, yy, 2 * dx, 1, (22, 22, 26))
+        for sp in range(3):
+            a = ang + sp * 2.094
+            self.lines([(cx, cy), (cx + int(r * 0.82 * math.cos(a)), cy + int(r * 0.82 * math.sin(a)))], self._scale(accent, 0.85))
+        self.fill(cx - 2, cy - 2, 5, 5, accent)
+
+    def draw_tape(self):
+        """11 TAPE: a VHS-cassette screen that paints the music live -- each track its own colour, each note its own flash."""
+        now = self.sdl.SDL_GetTicks()
+        self.chrome("L2 R2 VIEW  YXAB PLAY  L1 R1 PAGE")
+        sx, sy, sw, sh = 16, 70, W - 32, 300
+        base_y = sy + sh - 6
+        playing = self.is_playing() or self.song_play
+        song = self.song if self.song_play else None
+        if song is not None:
+            accent = COLORS[sum(ord(c) for c in song.name) % len(COLORS)]
+            tname = song.name.upper()[:22]
+        else:
+            accent = ACID
+            tname = "LIVE"
+        if self.tape_t0 == 0 and playing:
+            self.tape_t0 = now
+        life = 750.0
+        if playing:
+            got = set()
+            fresh = []
+            if song is not None:
+                for idx, hv in list(self.song_hits.items()):
+                    t, midi = hv
+                    if self.tape_song_seen.get(idx) != t:
+                        self.tape_song_seen[idx] = t
+                        if now - t < 200 and idx not in got:
+                            got.add(idx); fresh.append((idx, midi, False))
+            for idx in range(BANKS * PADS):
+                cur = self.flash[idx]
+                if cur > self.tape_seen[idx] and cur >= 3 and idx not in got:
+                    got.add(idx); fresh.append((idx, self.root_of(idx), False))
+                self.tape_seen[idx] = cur
+            cur_keys = set(m for m, _ in self.sounding)
+            for m in cur_keys - self.tape_keys_seen:
+                fresh.append((self.selected, m, True))
+            self.tape_keys_seen = cur_keys
+            for idx, midi, keys in fresh[:6]:
+                col = self.tape_hue(idx, midi, keys)
+                if midi is not None and midi > 20:
+                    fx = max(0.0, min(1.0, (midi - 36) / 48.0))
+                else:
+                    fx = (idx + 0.5) / (BANKS * PADS)
+                self.tape_marks.append([sx + int(sw * fx), col, now, idx])
+            self.tape_marks = self.tape_marks[-48:]
+        else:
+            self.tape_keys_seen = set(m for m, _ in self.sounding)
+        self.tape_marks = [m for m in self.tape_marks if now - m[2] < life]
+        # screen + scanlines
+        self.fill(sx, sy, sw, sh, (8, 10, 12))
+        for yy in range(sy, sy + sh, 4):
+            self.fill(sx, yy, sw, 1, (0, 0, 0))
+        self.frame(sx - 1, sy - 1, sw + 2, sh + 2, GRID)
+        # waveform "signal"
+        a = self.scope_samples()
+        if a:
+            npts = 200
+            stepn = max(1, len(a) // npts)
+            mid = sy + sh // 2
+            amp = sh // 2 - 8
+            heavy = self.tape_style == 2
+            pts = [(sx + k * (sw - 1) // (npts - 1), mid - a[min(len(a) - 1, k * stepn)] * amp // 32768) for k in range(npts)]
+            self.lines(pts, self._scale(accent, 1.0 if heavy else 0.4))
+            if heavy:
+                self.lines([(x + 2, y) for x, y in pts], self._scale(MAGENTA, 0.5))
+        # notes
+        if self.tape_style == 1:
+            level = [0.0] * (BANKS * PADS)
+            for x, col, born, idx in self.tape_marks:
+                lv = 1.0 - (now - born) / life
+                if lv > level[idx]:
+                    level[idx] = lv
+            cw = sw // (BANKS * PADS)
+            for idx in range(BANKS * PADS):
+                lv = level[idx]
+                if lv <= 0:
+                    continue
+                h = int((sh - 20) * lv)
+                self.fill(sx + idx * cw + 1, base_y - h, max(2, cw - 2), h, self._scale(self.tape_hue(idx, None, False), 0.35 + 0.65 * lv))
+        else:
+            for x, col, born, idx in self.tape_marks:
+                f = (now - born) / life
+                b = 1.0 - f
+                y = base_y - int((sh - 26) * f)
+                self.fill(x - 2, y, 5, int(16 * b) + 2, self._scale(col, 0.4 * b))
+                self.fill(x - 3, y - 3, 7, 7, self._scale(col, 0.35 + 0.65 * b))
+        # cassette header: reels, tape, play, timecode
+        ang = now / (220.0 if playing else 100000.0)
+        self.tape_reel(60, 52, 11, ang, accent)
+        self.tape_reel(W - 60, 52, 11, ang, accent)
+        self.fill(74, 51, W - 148, 2, self._scale(accent, 0.5))
+        self.fill_poly([(96, 45), (96, 59), (108, 52)], accent if playing else DIM)
+        self.text("SP", 114, 46, DIM, 2)
+        if song is not None:
+            secs = int(max(0, self.song_pos()) * 15.0 / song.bpm)
+        else:
+            secs = (now - self.tape_t0) // 1000 if self.tape_t0 else 0
+        tc = "%d:%02d:%02d" % (secs // 60, secs % 60, (now // 40) % 30)
+        self.text(tc, W // 2 - self.text_w(tc, 2) // 2, 46, INK if playing else DIM, 2)
+        # tracking glitch on section change
+        if song is not None:
+            k = song.section_at(max(0, self.song_pos()))
+            if k != self.tape_sec:
+                self.tape_sec = k
+                self.tape_glitch = now
+        if now - self.tape_glitch < 220:
+            gy = sy + (now * 7 % (sh - 30))
+            self.fill(sx, gy, sw, 5, (210, 210, 220))
+            self.fill(sx, gy + 6, sw, 2, self._scale(CYAN, 0.7))
+            self.text("TRACKING", sx + 8, gy - 14, INK, 2)
+        # bottom strip
+        self.text(tname, sx, 380, accent, 2)
+        label = ["STREAKS", "BARS", "SIGNAL"][self.tape_style]
+        self.text(label, W - 16 - self.text_w(label, 2), 380, DIM, 2)
+        if song is not None:
+            nm = song.sections[self.tape_sec][0] if 0 <= self.tape_sec < len(song.sections) else ""
+            tot = int(song.seconds())
+            self.text("PART %s  %d BPM  %d:%02d / %d:%02d" % (nm, song.bpm, secs // 60, secs % 60, tot // 60, tot % 60), sx, 398, DIM, 2)
+        else:
+            self.text("PLAY PADS, KEYS OR A SONG TO SEE IT ON TAPE", sx, 398, DIM, 2)
+        pw = sw // (BANKS * PADS)
+        recent = {}
+        for x, col, born, idx in self.tape_marks:
+            recent[idx] = max(recent.get(idx, 0.0), 1.0 - (now - born) / life)
+        for idx in range(BANKS * PADS):
+            self.fill(sx + idx * pw, 418, pw - 1, 10, self._scale(self.tape_hue(idx, None, False), 0.2 + 0.8 * recent.get(idx, 0.0)))
+        lvl = 0
+        if a:
+            lvl = max((abs(v) for v in a), default=0) * sw // 32768
+        self.fill(sx, 434, sw, 6, (20, 20, 24))
+        self.fill(sx, 434, lvl, 6, accent)
+        self.flush_and_present()
+
     def draw_lib(self):
         self.chrome("^ V MOVE  > OPEN LOAD  < BACK  YXAB PAD  L2 R2 BANK")
         if not self.lib_folders:
@@ -3044,7 +3211,8 @@ class App:
             if f:
                 self.flash[k] = f - 1
         self.dirty = any(self.flash) or (self.page in (1, 3, 4, 5, 6) and self.is_playing()) or \
-            (self.page == KEYS_PAGE and bool(self.sounding))
+            (self.page == KEYS_PAGE and bool(self.sounding)) or \
+            (self.page == TAPE_PAGE and (self.is_playing() or self.song_play or bool(self.tape_marks)))
 
     def draw(self):
         if self.learn:
@@ -3067,6 +3235,8 @@ class App:
             self.draw_song()
         elif self.page == MIX_PAGE:
             self.draw_mix()
+        elif self.page == TAPE_PAGE:
+            self.draw_tape()
         else:
             self.draw_lib()
 
